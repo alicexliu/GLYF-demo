@@ -1,5 +1,5 @@
 {
-  "name": "cis5650-project4-webgpu-forward-plus-and-clustered-deferred",
+  "name": "glyf-demo",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -19,6 +19,7 @@
     "@loaders.gl/gltf": "^4.2.2",
     "@loaders.gl/images": "^4.2.3",
     "dat.gui": "^0.7.9",
+    "glyf": "github:alicexliu/GLYF-WebGPU-texture-creator-library#main",
     "stats.js": "^0.17.0",
     "wgpu-matrix": "^3.0.2"
   }

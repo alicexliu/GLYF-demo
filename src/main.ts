@@ -1,8 +1,8 @@
 import Stats from 'stats.js';
 import { GUI } from 'dat.gui';
 
-import { initWebGPU, Renderer } from './node_editor/renderer';
-import { TextureRenderer } from './node_editor/texture_render';
+import { initWebGPU, Renderer } from './renderers/renderer';
+import { TextureRenderer } from './renderers/texture_render';
 
 import { setupLoaders, Scene } from './stage/scene';
 import { Camera } from './stage/camera';
