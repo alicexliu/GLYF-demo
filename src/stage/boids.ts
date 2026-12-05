@@ -1,0 +1,124 @@
+import { device } from '../renderer';
+import boidsRaw from '../shaders/boids.cs.wgsl?raw';
+
+const sceneScale = 100.0; // todo match sceneScale in wgsl
+
+export class Boids {
+    private numBoids: number;
+
+    // buffers
+    posBuffer: GPUBuffer;
+    velBuffer0: GPUBuffer;
+    velBuffer1: GPUBuffer;
+    simBuffer: GPUBuffer;
+
+    private updateVelPipeline: GPUComputePipeline;
+    private updatePosPipeline: GPUComputePipeline;
+    private bindGroups: [GPUBindGroup, GPUBindGroup];
+
+
+    // ping pong 
+    private current: 0 | 1 = 0;
+
+    constructor(numBoids: number) {
+        this.numBoids = numBoids;
+
+    const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX;
+       
+    const boidsSize = 4 * 4 * numBoids; // vec4 floats 
+    // make buffers 
+    this.posBuffer = device.createBuffer({
+        size: boidsSize,
+        usage,
+    });
+    this.velBuffer0 = device.createBuffer({
+        size: boidsSize,
+        usage,
+    });
+    this.velBuffer1 = device.createBuffer({
+        size: boidsSize,
+        usage,
+    });
+
+    // initialize with random positions 
+    const positions = new Float32Array(numBoids * 4);
+        for (let i = 0; i < numBoids; i++) {
+            positions[i * 4 + 0] = (Math.random() * 2 - 1) * sceneScale;
+            positions[i * 4 + 1] = (Math.random() * 2 - 1) * sceneScale;
+            positions[i * 4 + 2] = (Math.random() * 2 - 1) * sceneScale;
+            positions[i * 4 + 3] = 1;
+        }
+    device.queue.writeBuffer(this.posBuffer, 0, positions);
+
+    this.simBuffer = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+
+
+    // make compute pipelines
+    const layout = device.createBindGroupLayout({
+        entries: [
+            { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } }, // sim
+            { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }, // pos
+            { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } }, // vel1
+            { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }, // vel2
+        ],
+    });
+
+    const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
+
+    this.updateVelPipeline = device.createComputePipeline({
+        layout: pipelineLayout,
+        compute: {
+            module: device.createShaderModule({ code: boidsRaw }),
+            entryPoint: 'updateVelocity',
+        },
+    });
+
+    this.updatePosPipeline = device.createComputePipeline({
+        layout: pipelineLayout,
+        compute: {
+            module: device.createShaderModule({ code: boidsRaw }),
+            entryPoint: 'updatePosition',
+        },
+    });
+
+    // bind groups 
+    const bindGroups = (read: GPUBuffer, write: GPUBuffer) => device.createBindGroup({
+        layout,
+        entries: [
+            { binding: 0, resource: { buffer: this.simBuffer } },
+            { binding: 1, resource: { buffer: this.posBuffer } },
+            { binding: 2, resource: { buffer: read } },
+            { binding: 3, resource: { buffer: write } },
+        ],
+    });
+
+    this.bindGroups = [bindGroups(this.velBuffer0, this.velBuffer1), bindGroups(this.velBuffer1, this.velBuffer0)];
+
+    } // end of constructor
+
+    // step simulation 
+    step(commandEncoder: GPUCommandEncoder, dt: number) {
+        // sim info 
+        const params = new ArrayBuffer(16);
+        new Float32Array(params, 0, 1)[0] = dt;
+        new Uint32Array(params, 4, 1)[0] = this.numBoids;
+        device.queue.writeBuffer(this.simBuffer, 0, params);
+
+        const workgroups = Math.ceil(this.numBoids / 128);
+        
+        const pass = commandEncoder.beginComputePass({ label: "boids step" });
+        pass.setBindGroup(0, this.bindGroups[this.current]);
+        pass.setPipeline(this.updateVelPipeline);
+        pass.dispatchWorkgroups(workgroups);
+
+        pass.setPipeline(this.updatePosPipeline);
+        pass.dispatchWorkgroups(workgroups);
+
+        pass.end();
+        this.current = this.current === 0 ? 1 : 0;
+
+    }
+}
