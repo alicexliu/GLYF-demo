@@ -39,5 +39,3 @@ struct CameraUniforms {
     nearPlane: f32, 
     farPlane: f32
 }
-
-// 
