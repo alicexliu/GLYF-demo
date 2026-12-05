@@ -396,20 +396,34 @@ export class Scene {
             addressModeU: "repeat",
             addressModeV: "repeat",
         });
+
+        // TO DELETE
+        const testGlyf = (mode === "glyf" && glyfManager)
+            ? await glyfManager.load("./materials/test.glyf")
+            : undefined;
         
-        let sceneMaterials: Material[] = await Promise.all(
-            (gltf.materials ?? []).map(async (gltfMaterial) => {
-                if (mode === "glyf" && glyfManager) {
-                    const glyfUrl =
-                        (gltfMaterial.extras as any)?.glyf ??
-                        `${import.meta.env.BASE_URL}materials/${gltfMaterial.name}.glyf`;
-                    const glyfMat = await glyfManager.load(glyfUrl);
-                    return Material.fromGlyf(glyfMat, defaultSampler);
-                } else {
-                    return Material.fromGltf(gltfMaterial, sceneTextures);
-                }
-            })
-        );
+        let sceneMaterials: Material[] = [];
+        for (const gltfMaterial of gltf.materials!) {
+            if (testGlyf) {
+                sceneMaterials.push(Material.fromGlyf(testGlyf, defaultSampler));
+            } else {
+                sceneMaterials.push(Material.fromGltf(gltfMaterial, sceneTextures));
+            }
+        }
+        
+        // let sceneMaterials: Material[] = await Promise.all(
+        //     (gltf.materials ?? []).map(async (gltfMaterial) => {
+        //         if (mode === "glyf" && glyfManager) {
+        //             const glyfUrl =
+        //                 (gltfMaterial.extras as any)?.glyf ??
+        //                 `${import.meta.env.BASE_URL}materials/${gltfMaterial.name}.glyf`;
+        //             const glyfMat = await glyfManager.load(glyfUrl);
+        //             return Material.fromGlyf(glyfMat, defaultSampler);
+        //         } else {
+        //             return Material.fromGltf(gltfMaterial, sceneTextures);
+        //         }
+        //     })
+        // );
 
         let sceneMeshes: Mesh[] = [];
         for (let gltfMesh of gltf.meshes!) {
