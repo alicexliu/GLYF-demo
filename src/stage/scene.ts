@@ -8,9 +8,12 @@ In particular, it is known to not work if there is a mesh with no material.
 import { registerLoaders, load } from '@loaders.gl/core';
 import { GLTFLoader, GLTFWithBuffers, GLTFMesh, GLTFMeshPrimitive, GLTFMaterial, GLTFSampler } from '@loaders.gl/gltf';
 import { ImageLoader } from '@loaders.gl/images';
-import { Mat4, mat4 } from 'wgpu-matrix';
-import { device, materialBindGroupLayout, modelBindGroupLayout } from '../renderers/renderer';
+import { Mat4, mat4, vec3 } from 'wgpu-matrix';
+import { device, materialBindGroupLayout, modelBindGroupLayout, vertexBufferLayout } from '../renderer';
 import { GlyfManager, GlyfMaterial, GlyfOutput, GlyfLOD, GlyfLoadOptions } from 'glyf';
+
+// TODO: Add custom GlyfLOD to suit scene better
+// Possible TODO: defaults so custom scene gltf doesn't break the loading
 
 export function setupLoaders() {
     registerLoaders([GLTFLoader, ImageLoader]);
@@ -39,27 +42,45 @@ export class Material {
     private static nextId = 0;
     readonly id: number;
 
-    materialBindGroup: GPUBindGroup;
+    materialBindGroup!: GPUBindGroup;
+    glyfMaterial?: GlyfMaterial;
 
-    constructor(gltfMaterial: GLTFMaterial, textures: Texture[]) {
+    constructor(view: GPUTextureView, sampler: GPUSampler) {
         this.id = Material.nextId++;
+        this.setView(view, sampler);
+    }
 
-        const diffuseTexture = textures[gltfMaterial.pbrMetallicRoughness!.baseColorTexture!.index];
-
+    setView(view: GPUTextureView, sampler: GPUSampler) {
         this.materialBindGroup = device.createBindGroup({
             label: "material bind group",
             layout: materialBindGroupLayout,
             entries: [
-                {
-                    binding: 0,
-                    resource: diffuseTexture.image.createView()
-                },
-                {
-                    binding: 1,
-                    resource: diffuseTexture.sampler
-                }
-            ]
+                { binding: 0, resource: view },
+                { binding: 1, resource: sampler },
+            ],
         });
+    }
+
+    // gltf image path
+    static fromGltf(gltfMaterial: GLTFMaterial, textures: Texture[]) {
+        const diffuseTexture = textures[gltfMaterial.pbrMetallicRoughness!.baseColorTexture!.index];
+        return new Material(diffuseTexture.image.createView(), diffuseTexture.sampler);
+    }
+
+    // glyf 
+    static fromGlyf(glyfMat: GlyfMaterial, sampler: GPUSampler) {
+        const mat = new Material(glyfMat.getView(GlyfOutput.Albedo)!, sampler);
+        mat.glyfMaterial = glyfMat;
+
+        // rebuild when LOD changes
+        glyfMat.onChange(() => {
+            const nextView = glyfMat.getView(GlyfOutput.Albedo);
+            if (nextView) {
+                mat.setView(nextView, sampler);
+            }
+        });
+
+        return mat;
     }
 }
 
@@ -67,6 +88,7 @@ export class Primitive {
     vertexBuffer: GPUBuffer;
     indexBuffer: GPUBuffer;
     numIndices = -1;
+    center: [number, number, number];
 
     material: Material;
 
@@ -103,6 +125,14 @@ export class Primitive {
         const numFloatsPerVert = 8;
         const numVerts = positionsArray.length / 3;
         const vertsArray = new Float32Array(numVerts * numFloatsPerVert);
+
+        const min: [number, number, number] = [
+            Infinity, Infinity, Infinity
+        ];
+
+        const max: [number, number, number] = [
+            -Infinity, -Infinity, -Infinity
+        ];
         for (let vertIdx = 0; vertIdx < numVerts; ++vertIdx) {
             const vertStartIdx = vertIdx * numFloatsPerVert;
             vertsArray[vertStartIdx] = positionsArray[vertIdx * 3];
@@ -113,7 +143,26 @@ export class Primitive {
             vertsArray[vertStartIdx + 5] = normalsArray[vertIdx * 3 + 2];
             vertsArray[vertStartIdx + 6] = uvsArray[vertIdx * 2];
             vertsArray[vertStartIdx + 7] = uvsArray[vertIdx * 2 + 1];
+
+            // find x, y, and z pos of vertices
+            const pos_x = positionsArray[vertIdx * 3];
+            const pos_y = positionsArray[vertIdx * 3 + 1];
+            const pos_z = positionsArray[vertIdx * 3 + 2];
+
+            min[0] = Math.min(min[0], pos_x);
+            min[1] = Math.min(min[1], pos_y);
+            min[2] = Math.min(min[2], pos_z);
+
+            max[0] = Math.max(max[0], pos_x);
+            max[1] = Math.max(max[1], pos_y);
+            max[2] = Math.max(max[2], pos_z);
         }
+        // calculate center for LOD
+        this.center = [
+            (min[0] + max[0]) / 2,
+            (min[1] + max[1]) / 2,
+            (min[2] + max[2]) / 2
+        ];
 
         this.indexBuffer = device.createBuffer({
             label: "index buffer",
@@ -232,8 +281,19 @@ function convertWrapModeEnum(wrapMode: number): GPUAddressMode {
     }
 }
 
-function createSampler(gltfSampler: GLTFSampler): GPUSampler {
-    let samplerDescriptor: GPUSamplerDescriptor = {};
+function createSampler(gltfSampler?: GLTFSampler): GPUSampler {
+    const samplerDescriptor: GPUSamplerDescriptor = {
+        magFilter: 'linear',
+        minFilter: 'linear',
+        addressModeU: 'repeat',
+        addressModeV: 'repeat',
+    };
+
+    if (!gltfSampler) {
+        return device.createSampler(samplerDescriptor);
+    }
+
+    if (gltfSampler.magFilter === 0x2600) samplerDescriptor.magFilter = 'nearest';
 
     switch (gltfSampler.magFilter) {
         case 0x2600: // NEAREST
@@ -286,12 +346,26 @@ export class Scene {
         this.root.setName("root");
     }
 
-    async loadGltf(filePath: string) {
-        const gltfWithBuffers = await load(filePath) as GLTFWithBuffers;
+    // load glyf can be in image or glyf mode
+    // need to export as 'glTF Separate' to keep textures as external files 
+    async loadGltf(filePath: string, mode: "image" | "glyf", glyfManager?: GlyfManager) {
+        if (mode === "glyf" && !glyfManager) {
+            throw new Error("GlyfManager is required in glyf mode");
+        }
+
+        // only load images if mode == image
+        const shouldLoadImages = (mode === "image");
+        const options = {
+            gltf: {
+                loadImages: shouldLoadImages,
+            },
+        };
+        const gltfWithBuffers = await load(filePath, GLTFLoader, options) as GLTFWithBuffers;
+
         const gltf = gltfWithBuffers.json;
 
         let sceneTextures: Texture[] = [];
-        {
+        if (mode == "image") {
             let sceneImages: GPUTexture[] = [];
             for (let gltfImage of gltfWithBuffers.images!) {
                 sceneImages.push(createTexture(gltfImage as ImageBitmap))
@@ -302,15 +376,54 @@ export class Scene {
                 sceneSamplers.push(createSampler(gltfSampler));
             }
 
-            for (let gltfTexture of gltf.textures!) {
-                sceneTextures.push(new Texture(sceneImages[gltfTexture.source!], sceneSamplers[gltfTexture.sampler!]));
+            for (const gltfTexture of gltf.textures ?? []) {
+                const sampler = gltfTexture.sampler !== undefined
+                    ? sceneSamplers[gltfTexture.sampler]
+                    : createSampler();
+
+                sceneTextures.push(
+                    new Texture(
+                        sceneImages[gltfTexture.source!],
+                        sampler
+                    )
+                );
             }
         }
 
+        const defaultSampler = device.createSampler({
+            magFilter: "linear",
+            minFilter: "linear",
+            addressModeU: "repeat",
+            addressModeV: "repeat",
+        });
+
+        // TO DELETE
+        const testGlyf = (mode === "glyf" && glyfManager)
+            ? await glyfManager.load("./materials/test.glyf")
+            : undefined;
+        
         let sceneMaterials: Material[] = [];
-        for (let gltfMaterial of gltf.materials!) {
-            sceneMaterials.push(new Material(gltfMaterial, sceneTextures));
+        for (const gltfMaterial of gltf.materials!) {
+            if (testGlyf) {
+                sceneMaterials.push(Material.fromGlyf(testGlyf, defaultSampler));
+            } else {
+                sceneMaterials.push(Material.fromGltf(gltfMaterial, sceneTextures));
+            }
         }
+        
+        // let sceneMaterials: Material[] = await Promise.all(
+        //     (gltf.materials ?? []).map(async (gltfMaterial) => {
+        //         if (mode === "glyf" && glyfManager) {
+        //             const glyfUrl =
+        //                 (gltfMaterial.extras as any)?.glyf ??
+        //                 `${import.meta.env.BASE_URL}materials/${gltfMaterial.name}.glyf`;
+        //             const glyfMat = await glyfManager.load(glyfUrl);
+        //             return Material.fromGlyf(glyfMat, defaultSampler);
+        //         } else {
+        //             return Material.fromGltf(gltfMaterial, sceneTextures);
+        //         }
+        //     })
+        // );
 
         let sceneMeshes: Mesh[] = [];
         for (let gltfMesh of gltf.meshes!) {
@@ -363,6 +476,24 @@ export class Scene {
         }
 
         sceneRoot.propagateTransformations();
+
+        // register obj locations into glyfManager for LOD
+        if (mode == "glyf" && glyfManager) {
+            this.iterate(
+                (node) => {
+                    for (const prim of node.mesh!.primitives) {
+                        if (prim.material.glyfMaterial) {
+                            // prim.center is obj local space, node.transform is world matrix
+                            // multiply to get world pos 
+                            const w = vec3.transformMat4(prim.center, node.transform);
+                            glyfManager.register(prim.material.glyfMaterial, [w[0], w[1], w[2]]);
+                        }
+                    }
+                },
+                () => {},
+                () => {}
+            );
+        }
     }
 
     iterate(nodeFunction: (node: Node) => void, materialFunction: (material: Material) => void,
@@ -391,4 +522,6 @@ export class Scene {
             }
         }
     }
+
+
 }
