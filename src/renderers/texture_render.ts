@@ -41,16 +41,6 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
                     binding: 0,
                     visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
                     buffer: {}
-                },
-                { // lightSet
-                    binding: 1,
-                    visibility: GPUShaderStage.FRAGMENT,
-                    buffer: { type: "read-only-storage" }
-                },
-                { // clusterSet
-                    binding: 2,
-                    visibility: GPUShaderStage.FRAGMENT,
-                    buffer: { type: "read-only-storage" }
                 }
             ]
         });
@@ -62,14 +52,6 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
                 {
                     binding: 0,
                     resource: { buffer: this.camera.uniformsBuffer }
-                },
-                {
-                    binding: 1,
-                    resource: { buffer: this.lights.lightSetStorageBuffer }
-                },
-                {
-                    binding: 2,
-                    resource: { buffer: this.lights.clusterSetStorageBuffer }
                 }
             ]
         });
@@ -214,8 +196,6 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
             [pos[0], pos[1], pos[2]],
             encoder
         );
-                
-        this.lights.doLightClustering(encoder);
         
         // g-buffer pass
         const gBufferRenderPass = encoder.beginRenderPass({
