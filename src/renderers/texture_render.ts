@@ -142,7 +142,7 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
             fragment: {
                 module: renderer.device.createShaderModule({ 
                     label: "clustered deferred g buffer frag shader",
-                    code: shaders.clusteredDeferredFragSrc 
+                    code: shaders.deferredGbufferFragSrc 
                 }),
                 targets: [
                     { 
@@ -166,14 +166,14 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
             vertex: {
                 module: renderer.device.createShaderModule({ 
                     label: "clustered deferred fullscreen vert shader",
-                    code: shaders.clusteredDeferredFullscreenVertSrc 
+                    code: shaders.displayTriVertSrc 
                 }),
                 buffers: []
             },
             fragment: {
                 module: renderer.device.createShaderModule({ 
                     label: "clustered deferred fullscreen frag shader",
-                    code: shaders.clusteredDeferredFullscreenFragSrc 
+                    code: shaders.deferredFullscreenFragSrc 
                 }),
                 targets: [{ 
                     format: renderer.canvasFormat 

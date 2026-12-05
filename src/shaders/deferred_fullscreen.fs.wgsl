@@ -40,6 +40,7 @@ fn main(in: FragmentInput) -> @location(0) vec4f
     let eye = -(r0 * t.x + r1 * t.y + r2 * t.z);
     let worldPos = (r0 * viewPos.x + r1 * viewPos.y + r2 * viewPos.z) + eye;
 
+    // lighting 
     let simpleDirLight = vec3f(0.5, 0.5, 0.5);
     let d = max(dot(normal, -simpleDirLight), 0.0);
     var finalColor = albedo.rgb * d;

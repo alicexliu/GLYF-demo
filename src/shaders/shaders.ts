@@ -5,13 +5,13 @@ import { Camera } from '../stage/camera';
 import commonRaw from './common.wgsl?raw';
 
 import naiveVertRaw from './naive.vs.wgsl?raw';
-import naiveFragRaw from './naive.fs.wgsl?raw';
+import naiveFragRaw from './old/naive.fs.wgsl?raw';
 
-import forwardPlusFragRaw from './forward_plus.fs.wgsl?raw';
+import forwardPlusFragRaw from './old/forward_plus.fs.wgsl?raw';
 
-import clusteredDeferredFragRaw from './clustered_deferred.fs.wgsl?raw';
-import clusteredDeferredFullscreenVertRaw from './clustered_deferred_fullscreen.vs.wgsl?raw';
-import clusteredDeferredFullscreenFragRaw from './clustered_deferred_fullscreen.fs.wgsl?raw';
+import deferredGbufferFragRaw from './deferred_gbuffer.fs.wgsl?raw';
+import displayTriVertRaw from './display_tri.vs.wgsl?raw';
+import deferredFullscreenFragRaw from './deferred_fullscreen.fs.wgsl?raw';
 
 // CONSTANTS (for use in shaders)
 // =================================
@@ -66,7 +66,7 @@ export const naiveFragSrc: string = processShaderRaw(naiveFragRaw);
 
 export const forwardPlusFragSrc: string = processShaderRaw(forwardPlusFragRaw);
 
-export const clusteredDeferredFragSrc: string = processShaderRaw(clusteredDeferredFragRaw);
-export const clusteredDeferredFullscreenVertSrc: string = processShaderRaw(clusteredDeferredFullscreenVertRaw);
-export const clusteredDeferredFullscreenFragSrc: string = processShaderRaw(clusteredDeferredFullscreenFragRaw);
+export const deferredGbufferFragSrc: string = processShaderRaw(deferredGbufferFragRaw);
+export const displayTriVertSrc: string = processShaderRaw(displayTriVertRaw);
+export const deferredFullscreenFragSrc: string = processShaderRaw(deferredFullscreenFragRaw);
 
