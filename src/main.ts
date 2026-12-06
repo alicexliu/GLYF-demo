@@ -9,7 +9,7 @@ import { Camera } from './stage/camera';
 import { Stage } from './stage/stage';
 import { Boids } from './stage/boids';
 
-import { GlyfManager } from 'glyf';
+import { GlyfManager, GlyfLOD } from 'glyf';
 
 // get the GPU adapter + device
 await initWebGPU();
@@ -20,8 +20,13 @@ setupLoaders();
 const SCENE_PATH = './scenes/demo/aquarium.gltf';
 const TEXTURE_MODE: 'image' | 'glyf' = 'glyf';
 
+let lodLevels: GlyfLOD[] = [
+    { width: 1024, height: 1024, maxDistance: 20},
+    { width: 512, height: 512, maxDistance: 40 },
+    { width: 256, height: 256 },
+];
 
-let glyfManager = new GlyfManager(device);
+let glyfManager = new GlyfManager(device, lodLevels);
 let scene = new Scene();
 await scene.loadGltf(SCENE_PATH, TEXTURE_MODE, glyfManager);
 

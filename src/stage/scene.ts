@@ -12,9 +12,6 @@ import { Mat4, mat4, vec3 } from 'wgpu-matrix';
 import { device, materialBindGroupLayout, modelBindGroupLayout, vertexBufferLayout } from '../renderer';
 import { GlyfManager, GlyfMaterial, GlyfOutput, GlyfLOD, GlyfLoadOptions } from 'glyf';
 
-// TODO: Add custom GlyfLOD to suit scene better
-// Possible TODO: defaults so custom scene gltf doesn't break the loading
-
 export function setupLoaders() {
     registerLoaders([GLTFLoader, ImageLoader]);
 }
