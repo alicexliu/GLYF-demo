@@ -42,7 +42,7 @@ export class Camera {
     cameraFront: Vec3 = vec3.create(0, 0, -1);
     cameraUp: Vec3 = vec3.create(0, 1, 0);
     cameraRight: Vec3 = vec3.create(1, 0, 0);
-    yaw: number = 0;
+    yaw: number = 180;
     pitch: number = 0;
     moveSpeed: number = 0.004;
     sensitivity: number = 0.15;

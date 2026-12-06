@@ -244,10 +244,10 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
         );
 
         // boids step
-        // const now = performance.now();
-        // const dt = Math.min((now - (this.lastTime ?? now)) / 1000, 0.05);
-        // this.lastTime = now;
-        // this.boids.step(encoder, dt);
+        const now = performance.now();
+        const dt = Math.min((now - (this.lastTime ?? now)) / 1000, 0.05);
+        this.lastTime = now;
+        this.boids.step(encoder, dt);
         
         // g-buffer pass
         const gBufferRenderPass = encoder.beginRenderPass({

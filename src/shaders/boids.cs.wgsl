@@ -1,12 +1,12 @@
-const rule1Distance: f32 = 12.0; // cohesio
-const rule2Distance: f32 = 6.0;  // separation
-const rule3Distance: f32 = 10.0; // alignment
+const rule1Distance: f32 = 1.2; // cohesion
+const rule2Distance: f32 = 0.6;  // separation
+const rule3Distance: f32 = .7; // alignment
 
 const rule1Scale: f32 = 0.01;
-const rule2Scale: f32 = 0.2;
-const rule3Scale: f32 = 0.2;
+const rule2Scale: f32 = 0.02;
+const rule3Scale: f32 = 0.02;
 
-const maxSpeed: f32 = 10.0;
+const maxSpeed: f32 = 0.5;
 
 
 struct SimParams {

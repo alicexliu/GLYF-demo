@@ -28,10 +28,10 @@ await scene.loadGltf(SCENE_PATH, TEXTURE_MODE, glyfManager);
 // todo
 const fishSampler = device.createSampler({ magFilter: "linear", minFilter: "linear",
                                            addressModeU: "repeat", addressModeV: "repeat" });
-const fishGlyf = await glyfManager.load("./materials/test.glyf");
+const fishGlyf = await glyfManager.load("./materials/starfish_yellow.glyf");
 const fishMaterial = Material.fromGlyf(fishGlyf, fishSampler);
 const fish = await loadFishMesh("./scenes/aquarium/fish/orange_fish.gltf", fishMaterial);
-const boids = new Boids(500, [-3, 0, -7], [-10, 5, 7]); // box: 10.4, 8.08, 12.6
+const boids = new Boids(400, [-10, -1, -7], [-3, 5, 7]); // box: 10.4, 8.08, 12.6
 
 
 const camera = new Camera();
