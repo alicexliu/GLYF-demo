@@ -13,6 +13,8 @@ import deferredGbufferFragRaw from './deferred_gbuffer.fs.wgsl?raw';
 import displayTriVertRaw from './display_tri.vs.wgsl?raw';
 import deferredFullscreenFragRaw from './deferred_fullscreen.fs.wgsl?raw';
 
+import instancedBoidsVertRaw from './instanceboids.vs.wgsl?raw';
+
 // CONSTANTS (for use in shaders)
 // =================================
 
@@ -69,4 +71,4 @@ export const forwardPlusFragSrc: string = processShaderRaw(forwardPlusFragRaw);
 export const deferredGbufferFragSrc: string = processShaderRaw(deferredGbufferFragRaw);
 export const displayTriVertSrc: string = processShaderRaw(displayTriVertRaw);
 export const deferredFullscreenFragSrc: string = processShaderRaw(deferredFullscreenFragRaw);
-
+export const instancedBoidsVertSrc: string = processShaderRaw(instancedBoidsVertRaw);

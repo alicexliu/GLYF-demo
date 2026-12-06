@@ -4,9 +4,10 @@ import { GUI } from 'dat.gui';
 import { initWebGPU, Renderer, device } from './renderer';
 import { ClusteredDeferredRenderer } from './renderers/texture_render';
 
-import { setupLoaders, Scene } from './stage/scene';
+import { setupLoaders, Scene, loadFishMesh, Material } from './stage/scene';
 import { Camera } from './stage/camera';
 import { Stage } from './stage/stage';
+import { Boids } from './stage/boids';
 
 import { GlyfManager } from 'glyf';
 
@@ -19,9 +20,19 @@ setupLoaders();
 const SCENE_PATH = './scenes/sponza/Sponza.gltf';
 const TEXTURE_MODE: 'image' | 'glyf' = 'image';// 'glyf';
 
+
 let glyfManager = new GlyfManager(device);
 let scene = new Scene();
 await scene.loadGltf(SCENE_PATH, TEXTURE_MODE, glyfManager);
+
+// todo
+const fishSampler = device.createSampler({ magFilter: "linear", minFilter: "linear",
+                                           addressModeU: "repeat", addressModeV: "repeat" });
+const fishGlyf = await glyfManager.load("./materials/test.glyf");
+const fishMaterial = Material.fromGlyf(fishGlyf, fishSampler);
+const fish = await loadFishMesh("./scenes/aquarium/fish/orange_fish.gltf", fishMaterial);
+const boids = new Boids(500);
+
 
 const camera = new Camera();
 const stats = new Stats();
@@ -38,7 +49,7 @@ var renderer: Renderer | undefined;
 function setRenderer(mode: string) {
     renderer?.stop();
 
-    renderer = new ClusteredDeferredRenderer(stage, glyfManager);
+    renderer = new ClusteredDeferredRenderer(stage, glyfManager, boids, fish);
 }
 
 const renderModes = { defTex: 'default texture'};

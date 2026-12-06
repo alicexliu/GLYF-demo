@@ -2,6 +2,8 @@ import { GlyfManager } from 'glyf';
 import * as renderer from '../renderer';
 import * as shaders from '../shaders/shaders';
 import { Stage } from '../stage/stage';
+import { Boids } from '../stage/boids';
+import { Primitive } from '../stage/scene';
 
 export class ClusteredDeferredRenderer extends renderer.Renderer {
     // TODO-3: add layouts, pipelines, textures, etc. needed for Forward+ here
@@ -24,13 +26,20 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
     gBufferPipeline: GPURenderPipeline;
     fullscreenPipeline: GPURenderPipeline;
 
+    // for boids 
+    gBoidsPipeline: GPURenderPipeline;
+    boids: Boids;
+    fish: Primitive;
+
     glyfManager: GlyfManager;
 
-    constructor(stage: Stage, glyfManager: GlyfManager) {
+    constructor(stage: Stage, glyfManager: GlyfManager, boids: Boids, fish: Primitive) {
         const gBufferSize: GPUExtent3D = [renderer.canvas.width, renderer.canvas.height];
 
         super(stage);
         this.glyfManager = glyfManager;
+        this.boids = boids;
+        this.fish = fish;
 
         // TODO-3: initialize layouts, pipelines, textures, etc. needed for Forward+ here
         // you'll need two pipelines: one for the G-buffer pass and one for the fullscreen pass
@@ -155,6 +164,41 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
             }
         });
 
+        this.gBoidsPipeline = renderer.device.createRenderPipeline({
+            layout: renderer.device.createPipelineLayout({
+                label: "clustered deferred g boids pipeline layout",
+                bindGroupLayouts: [
+                    this.sceneUniformsBindGroupLayout,
+                    this.boids.renderLayout, 
+                    renderer.materialBindGroupLayout, 
+                ]
+            }),
+            depthStencil: {
+                depthWriteEnabled: true,
+                depthCompare: "less",
+                format: "depth24plus"
+            },
+            vertex: {
+                module: renderer.device.createShaderModule({ 
+                    code: shaders.instancedBoidsVertSrc,
+                }),
+                buffers: [renderer.vertexBufferLayout]
+            },
+            fragment: {
+                module: renderer.device.createShaderModule({ 
+                    code: shaders.deferredGbufferFragSrc, 
+                }),
+                targets: [
+                    { 
+                        format: "rgba8unorm" // albedo
+                    }, 
+                    { 
+                        format: "rgba16float" // normal
+                    }
+                ]
+            }
+        });
+
         this.fullscreenPipeline = renderer.device.createRenderPipeline({
             layout: renderer.device.createPipelineLayout({
                 label: "clustered deferred fullscreen pipeline layout",
@@ -222,18 +266,31 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
             }
         });
 
-        gBufferRenderPass.setPipeline(this.gBufferPipeline);
-        gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_scene, this.sceneUniformsBindGroup);
+        
 
-        this.scene.iterate(node => {
-            gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_model, node.modelBindGroup);
-        }, material => {
-            gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_material, material.materialBindGroup);
-        }, primitive => {
-            gBufferRenderPass.setVertexBuffer(0, primitive.vertexBuffer);
-            gBufferRenderPass.setIndexBuffer(primitive.indexBuffer, 'uint32');
-            gBufferRenderPass.drawIndexed(primitive.numIndices);
-        });
+
+        // gBufferRenderPass.setPipeline(this.gBufferPipeline);
+        // gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_scene, this.sceneUniformsBindGroup);
+
+        // this.scene.iterate(node => {
+        //     gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_model, node.modelBindGroup);
+        // }, material => {
+        //     gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_material, material.materialBindGroup);
+        // }, primitive => {
+        //     gBufferRenderPass.setVertexBuffer(0, primitive.vertexBuffer);
+        //     gBufferRenderPass.setIndexBuffer(primitive.indexBuffer, 'uint32');
+        //     gBufferRenderPass.drawIndexed(primitive.numIndices);
+        // });
+
+
+        // boids
+        gBufferRenderPass.setPipeline(this.gBoidsPipeline);
+        gBufferRenderPass.setBindGroup(0, this.sceneUniformsBindGroup);
+        gBufferRenderPass.setBindGroup(1, this.boids.renderBindGroup);
+        gBufferRenderPass.setBindGroup(2, this.fish.material.materialBindGroup);
+        gBufferRenderPass.setVertexBuffer(0, this.fish.vertexBuffer);
+        gBufferRenderPass.setIndexBuffer(this.fish.indexBuffer, "uint32");
+        gBufferRenderPass.drawIndexed(this.fish.numIndices, this.boids.count);
 
         gBufferRenderPass.end();
 
