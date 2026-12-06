@@ -1,8 +1,6 @@
 import { device } from '../renderer';
 import boidsRaw from '../shaders/boids.cs.wgsl?raw';
 
-const sceneScale = 50.0; // todo match sceneScale in wgsl
-
 export class Boids {
     private numBoids: number;
 
@@ -24,7 +22,7 @@ export class Boids {
     // ping pong 
     private current: 0 | 1 = 0;
 
-    constructor(numBoids: number) {
+    constructor(numBoids: number, boundsMin: [number, number, number], boundsMax: [number, number, number]) {
         this.numBoids = numBoids;
 
         const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX;
@@ -47,9 +45,9 @@ export class Boids {
         // initialize with random positions 
         const positions = new Float32Array(numBoids * 4);
             for (let i = 0; i < numBoids; i++) {
-                positions[i * 4 + 0] = (Math.random() * 2 - 1) * sceneScale;
-                positions[i * 4 + 1] = (Math.random() * 2 - 1) * sceneScale;
-                positions[i * 4 + 2] = (Math.random() * 2 - 1) * sceneScale;
+                positions[i * 4 + 0] = boundsMin[0] + Math.random() * (boundsMax[0] - boundsMin[0]);
+                positions[i * 4 + 1] = boundsMin[1] + Math.random() * (boundsMax[1] - boundsMin[1]);
+                positions[i * 4 + 2] = boundsMin[2] + Math.random() * (boundsMax[2] - boundsMin[2]);
                 positions[i * 4 + 3] = 1;
             }
         device.queue.writeBuffer(this.posBuffer, 0, positions);
@@ -64,9 +62,10 @@ export class Boids {
         // device.queue.writeBuffer(this.velBuffer0, 0, velocities);
 
         this.simBuffer = device.createBuffer({
-            size: 16,
+            size: 48,
             usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         });
+        device.queue.writeBuffer(this.simBuffer, 16, new Float32Array([...boundsMin, 0, ...boundsMax, 0]));
 
 
         // make compute pipelines
@@ -143,7 +142,7 @@ export class Boids {
     // step simulation 
     step(commandEncoder: GPUCommandEncoder, dt: number) {
         // sim info 
-        const params = new ArrayBuffer(16);
+        const params = new ArrayBuffer(8);
         new Float32Array(params, 0, 1)[0] = dt;
         new Uint32Array(params, 4, 1)[0] = this.numBoids;
         device.queue.writeBuffer(this.simBuffer, 0, params);

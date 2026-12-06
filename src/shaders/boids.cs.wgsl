@@ -7,12 +7,15 @@ const rule2Scale: f32 = 0.2;
 const rule3Scale: f32 = 0.2;
 
 const maxSpeed: f32 = 10.0;
-const sceneScale: f32 = 50.0; // todo : match fish tank 
 
 
 struct SimParams {
     dt: f32,
     numBoids: u32,
+    pad0: f32,
+    pad1: f32,
+    boundsMin: vec4f,
+    boundsMax: vec4f,
 };
 
 
@@ -87,8 +90,8 @@ fn updatePosition(@builtin(global_invocation_id) id: vec3u) {
 
     var p = pos[i].xyz + vel2[i].xyz * sim.dt;
 
-    p = select(p, vec3f(sceneScale), p < vec3f(-sceneScale));
-    p = select(p, vec3f(-sceneScale), p > vec3f(sceneScale));
+    p = select(p, sim.boundsMax.xyz, p < sim.boundsMin.xyz);
+    p = select(p, sim.boundsMin.xyz, p > sim.boundsMax.xyz);
     
     pos[i] = vec4f(p, 1.0);
 }
