@@ -1,12 +1,14 @@
 import Stats from 'stats.js';
 import { GUI } from 'dat.gui';
 
-import { initWebGPU, Renderer } from './renderers/renderer';
-import { TextureRenderer } from './renderers/texture_render';
+import { initWebGPU, Renderer, device } from './renderer';
+import { ClusteredDeferredRenderer } from './renderers/texture_render';
 
 import { setupLoaders, Scene } from './stage/scene';
 import { Camera } from './stage/camera';
 import { Stage } from './stage/stage';
+
+import { GlyfManager } from 'glyf';
 
 // get the GPU adapter + device
 await initWebGPU();
@@ -14,11 +16,14 @@ await initWebGPU();
 // loader for gltf / image
 setupLoaders();
 
+const SCENE_PATH = './scenes/demo/aquarium.gltf';
+const TEXTURE_MODE: 'image' | 'glyf' = 'glyf';
+
+let glyfManager = new GlyfManager(device);
 let scene = new Scene();
-// await scene.loadGltf('./scenes/sponza/Sponza.gltf');
+await scene.loadGltf(SCENE_PATH, TEXTURE_MODE, glyfManager);
 
 const camera = new Camera();
-
 const stats = new Stats();
 stats.showPanel(0);
 document.body.appendChild(stats.dom);
@@ -29,14 +34,11 @@ const stage = new Stage(scene, camera, stats);
 
 var renderer: Renderer | undefined;
 
+
 function setRenderer(mode: string) {
     renderer?.stop();
 
-    renderer = new TextureRenderer(stage);
-    // switch (mode) {
-        // todo: more options for preview, 
-        // like texture on object
-    // }
+    renderer = new ClusteredDeferredRenderer(stage, glyfManager);
 }
 
 const renderModes = { defTex: 'default texture'};

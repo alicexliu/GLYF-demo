@@ -1,9 +1,17 @@
+// CHECKITOUT: this file loads all the shaders and preprocesses them with some common code
+
+import { Camera } from '../stage/camera';
+
 import commonRaw from './common.wgsl?raw';
 
-import fullscreenVertRaw from './fullscreen.vs.wgsl?raw';
-import noiseComputeRaw from './noise.cs.wgsl?raw';
-import displayFragRaw from './display.fs.wgsl?raw';
+import naiveVertRaw from './naive.vs.wgsl?raw';
+import naiveFragRaw from './old/naive.fs.wgsl?raw';
 
+import forwardPlusFragRaw from './old/forward_plus.fs.wgsl?raw';
+
+import deferredGbufferFragRaw from './deferred_gbuffer.fs.wgsl?raw';
+import displayTriVertRaw from './display_tri.vs.wgsl?raw';
+import deferredFullscreenFragRaw from './deferred_fullscreen.fs.wgsl?raw';
 
 // CONSTANTS (for use in shaders)
 // =================================
@@ -17,6 +25,17 @@ export const constants = {
     bindGroup_model: 1,
     bindGroup_gBuffer: 1,
     bindGroup_material: 2,
+
+    moveLightsWorkgroupSize: 128,
+
+    maxLightsPerCluster: 512,
+    doLightClusteringWorkgroupSize: 128,
+    
+    clusterX: 32, 
+    clusterY: 18,
+    clusterZ: 24,
+
+    lightRadius: 2
 };
 
 // =================================
@@ -42,7 +61,12 @@ function processShaderRaw(raw: string) {
     return commonSrc + evalShaderRaw(raw);
 }
 
-export const fullscreenVertSrc: string = processShaderRaw(fullscreenVertRaw);
+export const naiveVertSrc: string = processShaderRaw(naiveVertRaw);
+export const naiveFragSrc: string = processShaderRaw(naiveFragRaw);
 
-export const noiseComputeSrc: string = processShaderRaw(noiseComputeRaw);
-export const displayFragSrc: string = processShaderRaw(displayFragRaw);
+export const forwardPlusFragSrc: string = processShaderRaw(forwardPlusFragRaw);
+
+export const deferredGbufferFragSrc: string = processShaderRaw(deferredGbufferFragRaw);
+export const displayTriVertSrc: string = processShaderRaw(displayTriVertRaw);
+export const deferredFullscreenFragSrc: string = processShaderRaw(deferredFullscreenFragRaw);
+
