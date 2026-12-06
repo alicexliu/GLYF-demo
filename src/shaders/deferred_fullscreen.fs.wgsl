@@ -38,14 +38,12 @@ fn geometricOcclusion(wo: vec3f, wi: vec3f, nor: vec3f, roughness: f32) -> f32 {
     // Lo(p, wo) = integral { f(p, wi, wo) * Li(p, wi) * ndotwi } dwi -> approximate with sums
     // where f = (k_d * f_lambert) + (k_s * f_cooktorrance)
     //         = (k_d * c / PI) + (k_s * DFG / (4 * wo dot n * wi dot n))
-fn computeLo(worldPos : vec3f, nor: vec3f, wo: vec3f, baseCol : vec3f, lightPos : vec3f) -> vec3f {
+fn computeLo(worldPos : vec3f, nor: vec3f, wo: vec3f, baseCol : vec3f, lightPos : vec3f, roughness : f32, metallicness : f32) -> vec3f {
 
     // temp
     let attenuation : f32 = 1. /  dot(lightPos - worldPos, lightPos - worldPos); // TODO temp
     let lightCol : vec3f = vec3f(1., 1., 1.) * 3000.0;
-    let roughness : f32 = 0.5;
-    let metallicness : f32 = 0.5;
-    let ambientOcclusion : f32= 1.0;
+    let ambientOcclusion : f32= 0.08;
 
     let wi : vec3f = normalize(lightPos - worldPos);
     // half vector
@@ -74,12 +72,17 @@ fn computeLo(worldPos : vec3f, nor: vec3f, wo: vec3f, baseCol : vec3f, lightPos 
     let f : vec3f = k_d * f_lambert + k_s * f_cooktorrance;
     var Lo : vec3f = f * Li * cosTheta;
 
-    Lo += 0.03 * ambientOcclusion * baseCol;  // TODO
+    Lo += ambientOcclusion * baseCol;  // TODO
     return Lo;
 }
 
+fn aces(x: vec3f) -> vec3f {
+    let a = 2.51; let b = 0.03; let c = 2.43; let d = 0.59; let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3f(0.0), vec3f(1.0));
+}
+
 fn gammaCorrect(rgb: vec3<f32>) -> vec3f {
-    let sRGB: vec3<f32> = rgb / (rgb + 1.0);
+    let sRGB: vec3<f32> = aces(rgb);
 
     let gCorrected: vec3<f32> = pow(sRGB, vec3<f32>(1.0 / 2.2));
     return gCorrected;
@@ -96,7 +99,8 @@ fn main(in: FragmentInput) -> @location(0) vec4f
     let pixelCoord = vec2i(in.fragCoord.xy);
 
     let albedo = textureLoad(albedoTex, pixelCoord, 0);
-    let normal = normalize(textureLoad(normalTex, pixelCoord, 0).xyz);
+    let normalTexel = textureLoad(normalTex, pixelCoord, 0);
+    let normal = normalize(normalTexel.xyz);
     let depth = textureLoad(depthTex, pixelCoord, 0);
 
     if (depth >= 1.0) {
@@ -124,7 +128,7 @@ fn main(in: FragmentInput) -> @location(0) vec4f
     
     let wo = normalize(eye - worldPos);
     let baseCol = pow(albedo.rgb, vec3f(2.2));
-    let col = computeLo(worldPos, normal, wo, baseCol, vec3f(0.0, 10.0, 0.0));
+    let col = computeLo(worldPos, normal, wo, baseCol, vec3f(0.0, 10.0, 0.0), clamp(albedo.a, 0.05, 1.0), normalTexel.w);
 
     let finalColor = gammaCorrect(col);
     return vec4(finalColor, 1);
