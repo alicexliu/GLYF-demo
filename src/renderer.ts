@@ -74,6 +74,11 @@ export async function initWebGPU() {
                 binding: 1,
                 visibility: GPUShaderStage.FRAGMENT,
                 sampler: {}
+            },
+            { // pbr: roughness, metallic
+                binding: 2,
+                visibility: GPUShaderStage.FRAGMENT,
+                buffer: { type: "uniform" }
             }
         ]
     });

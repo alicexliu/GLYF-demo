@@ -3,6 +3,7 @@
 // This shader should only store G-buffer information and should not do any shading.
 @group(${bindGroup_material}) @binding(0) var diffuseTex: texture_2d<f32>;
 @group(${bindGroup_material}) @binding(1) var diffuseTexSampler: sampler;
+@group(${bindGroup_material}) @binding(2) var<uniform> pbr: vec4f; // roughness, metallic
 
 struct FragmentInput {
     @location(0) pos: vec3f,
@@ -26,8 +27,8 @@ fn main(in: FragmentInput) -> GBufferOutput {
     let normal = normalize(in.nor);
 
     var output: GBufferOutput;
-    output.albedo = vec4f(diffuseColor.rgb, 1.0);
-    output.normal = vec4f(normal, 0.0);
+    output.albedo = vec4f(diffuseColor.rgb, pbr.x);
+    output.normal = vec4f(normal, pbr.y);
 
     return output;
 }

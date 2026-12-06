@@ -41,9 +41,18 @@ export class Material {
 
     materialBindGroup!: GPUBindGroup;
     glyfMaterial?: GlyfMaterial;
+    pbrBuffer: GPUBuffer;
 
-    constructor(view: GPUTextureView, sampler: GPUSampler) {
+    constructor(view: GPUTextureView, sampler: GPUSampler, gltfMaterial?: GLTFMaterial) {
         this.id = Material.nextId++;
+        const roughness = gltfMaterial?.pbrMetallicRoughness?.roughnessFactor ?? 0.5;
+        const metallic = gltfMaterial?.pbrMetallicRoughness?.metallicFactor ?? 0.0;
+        this.pbrBuffer = device.createBuffer({
+            label: "material pbr",
+            size: 16,
+            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        });
+        device.queue.writeBuffer(this.pbrBuffer, 0, new Float32Array([roughness, metallic, 0, 0]));
         this.setView(view, sampler);
     }
 
@@ -54,6 +63,7 @@ export class Material {
             entries: [
                 { binding: 0, resource: view },
                 { binding: 1, resource: sampler },
+                { binding: 2, resource: { buffer: this.pbrBuffer } },
             ],
         });
     }
@@ -61,12 +71,12 @@ export class Material {
     // gltf image path
     static fromGltf(gltfMaterial: GLTFMaterial, textures: Texture[]) {
         const diffuseTexture = textures[gltfMaterial.pbrMetallicRoughness!.baseColorTexture!.index];
-        return new Material(diffuseTexture.image.createView(), diffuseTexture.sampler);
+        return new Material(diffuseTexture.image.createView(), diffuseTexture.sampler, gltfMaterial);
     }
 
     // glyf 
-    static fromGlyf(glyfMat: GlyfMaterial, sampler: GPUSampler) {
-        const mat = new Material(glyfMat.getView(GlyfOutput.Albedo)!, sampler);
+    static fromGlyf(glyfMat: GlyfMaterial, sampler: GPUSampler, gltfMaterial?: GLTFMaterial) {
+        const mat = new Material(glyfMat.getView(GlyfOutput.Albedo)!, sampler, gltfMaterial);
         mat.glyfMaterial = glyfMat;
 
         // rebuild when LOD changes
@@ -432,7 +442,7 @@ export class Scene {
                         glyfMat = await getFallbackGlyf();
                     }
 
-                    return Material.fromGlyf(glyfMat, defaultSampler);
+                    return Material.fromGlyf(glyfMat, defaultSampler, gltfMaterial);
                 } else {
                     return Material.fromGltf(gltfMaterial, sceneTextures);
                 }
