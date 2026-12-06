@@ -147,6 +147,6 @@ fn main(in: FragmentInput) -> @location(0) vec4f
     }
 
     var finalColor = gammaCorrect(col);
-    // finalColor *= vec3f(0.6, 0.9, 1.3); // tint?
+    finalColor *= vec3f(0.7, 1.0, 1.1); // tint?
     return vec4(finalColor, 1);
 }
