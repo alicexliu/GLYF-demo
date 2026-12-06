@@ -270,6 +270,7 @@ function createTexture(imageBitmap: ImageBitmap): GPUTexture {
 
 function convertWrapModeEnum(wrapMode: number): GPUAddressMode {
     switch (wrapMode) {
+        case undefined:
         case 0x2901: // REPEAT
             return 'repeat';
         case 0x812F: // CLAMP_TO_EDGE
@@ -296,6 +297,7 @@ function createSampler(gltfSampler?: GLTFSampler): GPUSampler {
     if (gltfSampler.magFilter === 0x2600) samplerDescriptor.magFilter = 'nearest';
 
     switch (gltfSampler.magFilter) {
+        case undefined:
         case 0x2600: // NEAREST
             samplerDescriptor.magFilter = 'nearest';
             break;
@@ -307,6 +309,7 @@ function createSampler(gltfSampler?: GLTFSampler): GPUSampler {
     }
 
     switch (gltfSampler.minFilter) {
+        case undefined:
         case 0x2600: // NEAREST
             samplerDescriptor.minFilter = 'nearest';
             break;
@@ -364,6 +367,13 @@ export class Scene {
 
         const gltf = gltfWithBuffers.json;
 
+        const defaultSampler = device.createSampler({
+            magFilter: "linear",
+            minFilter: "linear",
+            addressModeU: "repeat",
+            addressModeV: "repeat",
+        });
+
         let sceneTextures: Texture[] = [];
         if (mode == "image") {
             let sceneImages: GPUTexture[] = [];
@@ -389,13 +399,6 @@ export class Scene {
                 );
             }
         }
-
-        const defaultSampler = device.createSampler({
-            magFilter: "linear",
-            minFilter: "linear",
-            addressModeU: "repeat",
-            addressModeV: "repeat",
-        });
 
         let fallbackGlyfPromise: Promise<GlyfMaterial> | undefined;
         const getFallbackGlyf = () => {
@@ -423,7 +426,7 @@ export class Scene {
                     } else {
                         glyfMat = await getFallbackGlyf();
                     }
-                    
+
                     return Material.fromGlyf(glyfMat, defaultSampler);
                 } else {
                     return Material.fromGltf(gltfMaterial, sceneTextures);
