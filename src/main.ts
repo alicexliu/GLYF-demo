@@ -20,9 +20,9 @@ const SCENE_PATH = './scenes/demo/aquarium.gltf';
 const TEXTURE_MODE: 'image' | 'glyf' = 'glyf';
 
 let lodLevels: GlyfLOD[] = [
-    { width: 1024, height: 1024, maxDistance: 20},
-    { width: 512, height: 512, maxDistance: 40 },
-    { width: 256, height: 256 },
+    { width: 1024, height: 1024, maxDistance: 15},
+    { width: 512, height: 512, maxDistance: 30 },
+    { width: 64, height: 64 },
 ];
 
 let glyfManager = new GlyfManager(device, lodLevels);
