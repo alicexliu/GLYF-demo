@@ -408,7 +408,7 @@ export class Scene {
         let fallbackGlyfPromise: Promise<GlyfMaterial> | undefined;
         const getFallbackGlyf = () => {
             if (!fallbackGlyfPromise) {
-                fallbackGlyfPromise = glyfManager!.load("./materials/test.glyf");
+                fallbackGlyfPromise = glyfManager!.load("./materials/demo.glyf");
             }
             return fallbackGlyfPromise;
         };
