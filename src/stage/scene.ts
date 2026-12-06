@@ -397,33 +397,39 @@ export class Scene {
             addressModeV: "repeat",
         });
 
-        // TO DELETE
-        const testGlyf = (mode === "glyf" && glyfManager)
-            ? await glyfManager.load("./materials/test.glyf")
-            : undefined;
-        
-        let sceneMaterials: Material[] = [];
-        for (const gltfMaterial of gltf.materials!) {
-            if (testGlyf) {
-                sceneMaterials.push(Material.fromGlyf(testGlyf, defaultSampler));
-            } else {
-                sceneMaterials.push(Material.fromGltf(gltfMaterial, sceneTextures));
+        let fallbackGlyfPromise: Promise<GlyfMaterial> | undefined;
+        const getFallbackGlyf = () => {
+            if (!fallbackGlyfPromise) {
+                fallbackGlyfPromise = glyfManager!.load("./materials/test.glyf");
             }
-        }
+            return fallbackGlyfPromise;
+        };
         
-        // let sceneMaterials: Material[] = await Promise.all(
-        //     (gltf.materials ?? []).map(async (gltfMaterial) => {
-        //         if (mode === "glyf" && glyfManager) {
-        //             const glyfUrl =
-        //                 (gltfMaterial.extras as any)?.glyf ??
-        //                 `${import.meta.env.BASE_URL}materials/${gltfMaterial.name}.glyf`;
-        //             const glyfMat = await glyfManager.load(glyfUrl);
-        //             return Material.fromGlyf(glyfMat, defaultSampler);
-        //         } else {
-        //             return Material.fromGltf(gltfMaterial, sceneTextures);
-        //         }
-        //     })
-        // );
+        let sceneMaterials: Material[] = await Promise.all(
+            (gltf.materials ?? []).map(async (gltfMaterial) => {
+                if (mode === "glyf" && glyfManager) {
+                    const glyfUrl =
+                        (gltfMaterial.extras as any)?.glyf ??
+                        `./materials/${gltfMaterial.name}.glyf`;
+
+                    let glyfMat: GlyfMaterial;
+                    if (glyfUrl) {
+                        try {
+                            glyfMat = await glyfManager.load(glyfUrl);
+                        } catch {
+                            console.warn(`Could not load ${glyfUrl}; falling back to test.glyf`);
+                            glyfMat = await getFallbackGlyf();
+                        }
+                    } else {
+                        glyfMat = await getFallbackGlyf();
+                    }
+                    
+                    return Material.fromGlyf(glyfMat, defaultSampler);
+                } else {
+                    return Material.fromGltf(gltfMaterial, sceneTextures);
+                }
+            })
+        );
 
         let sceneMeshes: Mesh[] = [];
         for (let gltfMesh of gltf.meshes!) {

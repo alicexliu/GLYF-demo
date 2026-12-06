@@ -16,8 +16,8 @@ await initWebGPU();
 // loader for gltf / image
 setupLoaders();
 
-const SCENE_PATH = './scenes/sponza/Sponza.gltf';
-const TEXTURE_MODE: 'image' | 'glyf' = 'image';// 'glyf';
+const SCENE_PATH = './scenes/demo/aquarium.gltf';
+const TEXTURE_MODE: 'image' | 'glyf' = 'glyf';// 'glyf';
 
 let glyfManager = new GlyfManager(device);
 let scene = new Scene();
