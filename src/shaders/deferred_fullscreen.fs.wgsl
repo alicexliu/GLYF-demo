@@ -34,16 +34,32 @@ fn geometricOcclusion(wo: vec3f, wi: vec3f, nor: vec3f, roughness: f32) -> f32 {
     return G_wo * G_wi; 
 }
 
+struct attenLight { pos: vec3f, radius: f32, col: vec3f };
+
+// one light above each tank
+const NUM_LIGHTS = 6;
+var<private> lights = array<attenLight, NUM_LIGHTS>(
+    attenLight(vec3f(-5.7, 5.0, -4.0), 16.0, vec3f(0.247059, 0.411765, 0.94902) * 80.0),
+    attenLight(vec3f(-5.7, 5.0, 4.0), 16.0, vec3f(0.7, 0.9, 1.0) * 80.0),
+    attenLight(vec3f(8.5, 0.7, -2.5), 3.0, vec3f(0.7, 0.9, 1.0) * 6.0),
+    attenLight(vec3f(4.4, 0.7, -2.5), 3.0, vec3f(0.7, 0.9, 1.0) * 6.0),
+    attenLight(vec3f(8.5, 0.7, 2.5), 3.0, vec3f(0.7, 0.9, 1.0) * 6.0),
+    attenLight(vec3f(4.4, 0.7, 2.5), 3.0, vec3f(0.7, 0.9, 1.0) * 6.0),
+);
+
+fn falloff(d: f32, radius: f32) -> f32 {
+    let w = clamp(1.0 - pow(d / radius, 4.0), 0.0, 1.0);
+    return w * w / (d * d + 1.0);
+}
+
 // RENDERING LIGHT TRANSPORT EQUATION
     // Lo(p, wo) = integral { f(p, wi, wo) * Li(p, wi) * ndotwi } dwi -> approximate with sums
     // where f = (k_d * f_lambert) + (k_s * f_cooktorrance)
     //         = (k_d * c / PI) + (k_s * DFG / (4 * wo dot n * wi dot n))
-fn computeLo(worldPos : vec3f, nor: vec3f, wo: vec3f, baseCol : vec3f, lightPos : vec3f, roughness : f32, metallicness : f32) -> vec3f {
+fn computeLo(worldPos : vec3f, nor: vec3f, wo: vec3f, baseCol : vec3f, lightPos : vec3f, lightCol : vec3f, radius : f32, roughness : f32, metallicness : f32) -> vec3f {
 
     // temp
-    let attenuation : f32 = 1. /  dot(lightPos - worldPos, lightPos - worldPos); // TODO temp
-    let lightCol : vec3f = vec3f(1., 1., 1.) * 3000.0;
-    let ambientOcclusion : f32= 0.08;
+    let attenuation : f32 = falloff(length(lightPos - worldPos), radius);
 
     let wi : vec3f = normalize(lightPos - worldPos);
     // half vector
@@ -72,7 +88,6 @@ fn computeLo(worldPos : vec3f, nor: vec3f, wo: vec3f, baseCol : vec3f, lightPos 
     let f : vec3f = k_d * f_lambert + k_s * f_cooktorrance;
     var Lo : vec3f = f * Li * cosTheta;
 
-    Lo += ambientOcclusion * baseCol;  // TODO
     return Lo;
 }
 
@@ -103,10 +118,6 @@ fn main(in: FragmentInput) -> @location(0) vec4f
     let normal = normalize(normalTexel.xyz);
     let depth = textureLoad(depthTex, pixelCoord, 0);
 
-    if (depth >= 1.0) {
-        discard;
-    }
-
     // convert screen pixel coordinates into world space
     let ndcX = (in.fragCoord.x / cameraUniforms.screenDimensions.x) * 2.0 - 1.0;
     let ndcY = (1.0 - (in.fragCoord.y / cameraUniforms.screenDimensions.y)) * 2.0 - 1.0;
@@ -123,13 +134,19 @@ fn main(in: FragmentInput) -> @location(0) vec4f
     let eye = -(r0 * t.x + r1 * t.y + r2 * t.z);
     let worldPos = (r0 * viewPos.x + r1 * viewPos.y + r2 * viewPos.z) + eye;
 
+   
     // lighting 
-    let lightPos = vec3f(10.0, 10.0, 0.0); // temp
+    // let lightPos = vec3f(10.0, 10.0, 0.0); // temp
     
     let wo = normalize(eye - worldPos);
     let baseCol = pow(albedo.rgb, vec3f(2.2));
-    let col = computeLo(worldPos, normal, wo, baseCol, vec3f(0.0, 10.0, 0.0), clamp(albedo.a, 0.05, 1.0), normalTexel.w);
+    let ambientOcclusion : f32 = 0.05;
+    var col = ambientOcclusion * baseCol;  // TODO
+    for (var i = 0; i < NUM_LIGHTS; i++) {
+        col += computeLo(worldPos, normal, wo, baseCol, lights[i].pos, lights[i].col, lights[i].radius, clamp(albedo.a, 0.05, 1.0), normalTexel.w);
+    }
 
-    let finalColor = gammaCorrect(col);
+    var finalColor = gammaCorrect(col);
+    finalColor *= vec3f(0.7, 1.0, 1.1); // tint?
     return vec4(finalColor, 1);
 }
