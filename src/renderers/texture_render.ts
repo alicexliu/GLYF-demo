@@ -33,6 +33,8 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
 
     glyfManager: GlyfManager;
 
+    lastTime: number | undefined;
+
     constructor(stage: Stage, glyfManager: GlyfManager, boids: Boids, fish: Primitive) {
         const gBufferSize: GPUExtent3D = [renderer.canvas.width, renderer.canvas.height];
 
@@ -240,6 +242,12 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
             [pos[0], pos[1], pos[2]],
             encoder
         );
+
+        // boids step
+        // const now = performance.now();
+        // const dt = Math.min((now - (this.lastTime ?? now)) / 1000, 0.05);
+        // this.lastTime = now;
+        // this.boids.step(encoder, dt);
         
         // g-buffer pass
         const gBufferRenderPass = encoder.beginRenderPass({
@@ -266,21 +274,19 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
             }
         });
 
-        
+        // sponza 
+        gBufferRenderPass.setPipeline(this.gBufferPipeline);
+        gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_scene, this.sceneUniformsBindGroup);
 
-
-        // gBufferRenderPass.setPipeline(this.gBufferPipeline);
-        // gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_scene, this.sceneUniformsBindGroup);
-
-        // this.scene.iterate(node => {
-        //     gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_model, node.modelBindGroup);
-        // }, material => {
-        //     gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_material, material.materialBindGroup);
-        // }, primitive => {
-        //     gBufferRenderPass.setVertexBuffer(0, primitive.vertexBuffer);
-        //     gBufferRenderPass.setIndexBuffer(primitive.indexBuffer, 'uint32');
-        //     gBufferRenderPass.drawIndexed(primitive.numIndices);
-        // });
+        this.scene.iterate(node => {
+            gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_model, node.modelBindGroup);
+        }, material => {
+            gBufferRenderPass.setBindGroup(shaders.constants.bindGroup_material, material.materialBindGroup);
+        }, primitive => {
+            gBufferRenderPass.setVertexBuffer(0, primitive.vertexBuffer);
+            gBufferRenderPass.setIndexBuffer(primitive.indexBuffer, 'uint32');
+            gBufferRenderPass.drawIndexed(primitive.numIndices);
+        });
 
 
         // boids

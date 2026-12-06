@@ -1,13 +1,13 @@
-const rule1Distance: f32 = 5.0;
-const rule2Distance: f32 = 3.0;
-const rule3Distance: f32 = 5.0;
+const rule1Distance: f32 = 12.0; // cohesio
+const rule2Distance: f32 = 6.0;  // separation
+const rule3Distance: f32 = 10.0; // alignment
 
 const rule1Scale: f32 = 0.01;
-const rule2Scale: f32 = 0.1;
-const rule3Scale: f32 = 0.1;
+const rule2Scale: f32 = 0.2;
+const rule3Scale: f32 = 0.2;
 
-const maxSpeed: f32 = 1.0;
-const sceneScale: f32 = 100.0; // todo : match fish tank 
+const maxSpeed: f32 = 10.0;
+const sceneScale: f32 = 50.0; // todo : match fish tank 
 
 
 struct SimParams {
@@ -73,6 +73,8 @@ fn updateVelocity(@builtin(global_invocation_id) id: vec3u) {
     if (speed > maxSpeed) {
         v = normalize(v) * maxSpeed;
     }
+
+    // v = mix(vel1[iSelf].xyz, v, 0.2);
     vel2[iSelf] = vec4f(v, 0.0);
 }
 
@@ -87,6 +89,6 @@ fn updatePosition(@builtin(global_invocation_id) id: vec3u) {
 
     p = select(p, vec3f(sceneScale), p < vec3f(-sceneScale));
     p = select(p, vec3f(-sceneScale), p > vec3f(sceneScale));
-
+    
     pos[i] = vec4f(p, 1.0);
 }

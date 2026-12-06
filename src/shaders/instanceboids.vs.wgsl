@@ -29,9 +29,10 @@ fn main(in: VertexInput, @builtin(instance_index) instanceIndex: u32) -> VertexO
     let up = cross(fwd, right);
 
     // correct orientation 
-    let world = bPos + in.pos.x * right + in.pos.y * up + in.pos.z * fwd; 
+    // let world = bPos + in.pos.x * right + in.pos.y * up + in.pos.z * fwd; 
+    let local = in.pos * 0.5;
+    let world = bPos + local.x * right + local.z * up + local.y * fwd; 
     
-
     var out: VertexOutput;
     out.fragPos = cameraUniforms.viewProjMat * vec4(world, 1.0);
     out.pos = world;

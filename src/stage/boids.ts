@@ -1,7 +1,7 @@
 import { device } from '../renderer';
 import boidsRaw from '../shaders/boids.cs.wgsl?raw';
 
-const sceneScale = 100.0; // todo match sceneScale in wgsl
+const sceneScale = 50.0; // todo match sceneScale in wgsl
 
 export class Boids {
     private numBoids: number;
@@ -53,6 +53,15 @@ export class Boids {
                 positions[i * 4 + 3] = 1;
             }
         device.queue.writeBuffer(this.posBuffer, 0, positions);
+
+        
+        // const velocities = new Float32Array(numBoids * 4);
+        // for (let i = 0; i < numBoids; i++) {
+        //     velocities[i * 4 + 0] = Math.random() * 2 - 1;
+        //     velocities[i * 4 + 1] = Math.random() * 2 - 1;
+        //     velocities[i * 4 + 2] = Math.random() * 2 - 1;
+        // }
+        // device.queue.writeBuffer(this.velBuffer0, 0, velocities);
 
         this.simBuffer = device.createBuffer({
             size: 16,
