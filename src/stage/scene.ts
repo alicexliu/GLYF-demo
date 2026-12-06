@@ -81,6 +81,14 @@ export class Material {
     }
 }
 
+// for loading fish and dont add to node etc. 
+export async function loadFishMesh(path: string, material: Material): Promise<Primitive> {
+    const gltfWithBuffers = await load(path, GLTFLoader, { gltf: { loadImages: false } }) as GLTFWithBuffers;
+    const gltfPrim = gltfWithBuffers.json.meshes![0].primitives[0];
+    return new Primitive(gltfPrim, gltfWithBuffers, material);  
+}
+
+
 export class Primitive {
     vertexBuffer: GPUBuffer;
     indexBuffer: GPUBuffer;

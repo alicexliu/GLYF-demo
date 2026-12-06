@@ -42,7 +42,7 @@ fn computeLo(worldPos : vec3f, nor: vec3f, wo: vec3f, baseCol : vec3f, lightPos 
 
     // temp
     let attenuation : f32 = 1. /  dot(lightPos - worldPos, lightPos - worldPos); // TODO temp
-    let lightCol : vec3f = vec3f(1., 1., 1.) * 1000.0;
+    let lightCol : vec3f = vec3f(1., 1., 1.) * 3000.0;
     let roughness : f32 = 0.5;
     let metallicness : f32 = 0.5;
     let ambientOcclusion : f32= 1.0;
