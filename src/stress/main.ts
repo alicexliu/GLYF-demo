@@ -42,7 +42,7 @@ async function main() {
     const boids = new Boids(fishCount, [-10, -1, -7], [-3, 5, 7], seededRandom(9281));
     const camera = new Camera(false);
     camera.onFrame(0);
-    const renderer = new ClusteredDeferredRenderer(new Stage(scene, camera, new Stats()), undefined, boids, fish, false);
+    const renderer = new ClusteredDeferredRenderer(new Stage(scene, camera, new Stats()), undefined, boids, [[fish]], 'stress', false);
     renderer.draw({ dt: 0 });
     await device.queue.onSubmittedWorkDone();
 
