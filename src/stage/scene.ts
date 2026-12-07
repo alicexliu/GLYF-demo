@@ -9,8 +9,14 @@ import { registerLoaders, load } from '@loaders.gl/core';
 import { GLTFLoader, GLTFWithBuffers, GLTFMesh, GLTFMeshPrimitive, GLTFMaterial, GLTFSampler } from '@loaders.gl/gltf';
 import { ImageLoader } from '@loaders.gl/images';
 import { Mat4, mat4, vec3 } from 'wgpu-matrix';
-import { device, materialBindGroupLayout, modelBindGroupLayout, vertexBufferLayout } from '../renderer';
-import { GlyfManager, GlyfMaterial, GlyfOutput, GlyfLOD, GlyfLoadOptions } from 'glyf';
+import { device, materialBindGroupLayout, modelBindGroupLayout } from '../renderer';
+import { GlyfManager, GlyfMaterial, GlyfOutput } from 'glyf';
+
+// These materials have matching GLYF and PNG exports in the aquarium assets.
+const benchmarkMaterials = new Set([
+    'clam', 'coral_blue', 'coral_green', 'coral_pink', 'coral_purple', 'coral_yellow',
+    'floor', 'orange_coral', 'starfish_pink', 'starfish_yellow',
+]);
 
 export function setupLoaders() {
     registerLoaders([GLTFLoader, ImageLoader]);
@@ -42,6 +48,7 @@ export class Material {
     materialBindGroup!: GPUBindGroup;
     glyfMaterial?: GlyfMaterial;
     pbrBuffer: GPUBuffer;
+    imageBytes = 0;
 
     constructor(view: GPUTextureView, sampler: GPUSampler, gltfMaterial?: GLTFMaterial) {
         this.id = Material.nextId++;
@@ -74,6 +81,19 @@ export class Material {
         return new Material(diffuseTexture.image.createView(), diffuseTexture.sampler, gltfMaterial);
     }
 
+    static async fromImage(path: string, sampler: GPUSampler) {
+        const response = await fetch(path);
+        if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`);
+        const bitmap = await createImageBitmap(await response.blob());
+        try {
+            const material = new Material(createTexture(bitmap).createView(), sampler);
+            material.imageBytes = bitmap.width * bitmap.height * 4;
+            return material;
+        } finally {
+            bitmap.close();
+        }
+    }
+
     // glyf 
     static fromGlyf(glyfMat: GlyfMaterial, sampler: GPUSampler, gltfMaterial?: GLTFMaterial) {
         const mat = new Material(glyfMat.getView(GlyfOutput.Albedo)!, sampler, gltfMaterial);
@@ -98,12 +118,18 @@ export async function loadFishMesh(path: string, material: Material): Promise<Pr
     return new Primitive(gltfPrim, gltfWithBuffers, material);  
 }
 
-export async function loadFish(path: string, mode: "image" | "glyf", glyfManager?: GlyfManager): Promise<Primitive[]> {
+export async function loadFish(path: string, mode: "image" | "glyf", glyfManager?: GlyfManager, scene?: Scene): Promise<Primitive[]> {
     const gltfWithBuffers = await load(path, GLTFLoader, { gltf: { loadImages: mode === "image" } }) as GLTFWithBuffers;
     const gltf = gltfWithBuffers.json;
 
     const sampler = createSampler();
     const textures = mode === "image" ? loadGltfTextures(gltfWithBuffers) : [];
+    if (scene) {
+        for (const image of gltfWithBuffers.images ?? []) {
+            const bitmap = image as ImageBitmap;
+            scene.imageBytes += bitmap.width * bitmap.height * 4;
+        }
+    }
     const materials = await Promise.all(
         (gltf.materials ?? []).map(m => makeMaterial(m, mode, textures, sampler, glyfManager))
     );
@@ -308,7 +334,7 @@ export class Node {
     }
 }
 
-function createTexture(imageBitmap: ImageBitmap): GPUTexture {
+export function createTexture(imageBitmap: ImageBitmap): GPUTexture {
     let texture = device.createTexture({
         size: [imageBitmap.width, imageBitmap.height],
         format: 'rgba8unorm',
@@ -400,6 +426,7 @@ function createSampler(gltfSampler?: GLTFSampler): GPUSampler {
 
 export class Scene {
     private root: Node = new Node();
+    imageBytes = 0;
 
     constructor() {
         this.root.setName("root");
@@ -407,13 +434,18 @@ export class Scene {
 
     // load glyf can be in image or glyf mode
     // need to export as 'glTF Separate' to keep textures as external files 
-    async loadGltf(filePath: string, mode: "image" | "glyf", glyfManager?: GlyfManager) {
+    async loadGltf(
+        filePath: string, mode: "image" | "glyf", glyfManager?: GlyfManager,
+        benchmarkSize?: number, nodeNames?: readonly string[],
+    ) {
         if (mode === "glyf" && !glyfManager) {
             throw new Error("GlyfManager is required in glyf mode");
         }
 
-        // only load images if mode == image
-        const shouldLoadImages = (mode === "image");
+        // Keep the same PNGs in both benchmark modes for materials without a matched export.
+        const useGlyf = (material: GLTFMaterial) => mode === 'glyf' &&
+            (benchmarkSize === undefined || benchmarkMaterials.has(material.name ?? ''));
+        const shouldLoadImages = mode === 'image' || benchmarkSize !== undefined;
         const options = {
             gltf: {
                 loadImages: shouldLoadImages,
@@ -422,6 +454,10 @@ export class Scene {
         const gltfWithBuffers = await load(filePath, GLTFLoader, options) as GLTFWithBuffers;
 
         const gltf = gltfWithBuffers.json;
+        const meshIds = nodeNames && new Set(gltf.nodes?.filter(node => nodeNames.includes(node.name ?? '')).map(node => node.mesh));
+        const materialIds = new Set(gltf.meshes?.flatMap((mesh, index) =>
+            meshIds?.has(index) ? mesh.primitives.map(primitive => primitive.material) : []));
+        const usesMaterial = (index: number) => !meshIds || materialIds.has(index);
 
         const defaultSampler = device.createSampler({
             magFilter: "linear",
@@ -430,16 +466,87 @@ export class Scene {
             addressModeV: "repeat",
         });
 
-        const sceneTextures = mode == "image" ? loadGltfTextures(gltfWithBuffers) : [];
+        let sceneTextures: Texture[] = [];
+        this.imageBytes = 0;
+        if (shouldLoadImages) {
+            let sceneImages: GPUTexture[] = [];
+            const imageTextureIds = new Set((gltf.materials ?? [])
+                .filter((material, index) => usesMaterial(index) && !useGlyf(material))
+                .map(material => material.pbrMetallicRoughness!.baseColorTexture!.index));
 
-        let sceneMaterials: Material[] = await Promise.all(
-            (gltf.materials ?? []).map(gltfMaterial =>
-                makeMaterial(gltfMaterial, mode, sceneTextures, defaultSampler, glyfManager))
+            let sceneSamplers: GPUSampler[] = [];
+            for (let gltfSampler of gltf.samplers!) {
+                sceneSamplers.push(createSampler(gltfSampler));
+            }
+
+            for (const [index, gltfTexture] of (gltf.textures ?? []).entries()) {
+                if (!imageTextureIds.has(index)) continue;
+
+                const source = gltfTexture.source!;
+                if (!sceneImages[source]) {
+                    const image = gltfWithBuffers.images![source] as ImageBitmap;
+                    const resized = benchmarkSize !== undefined && (image.width !== benchmarkSize || image.height !== benchmarkSize)
+                        ? await createImageBitmap(image, { resizeWidth: benchmarkSize, resizeHeight: benchmarkSize, resizeQuality: 'high' })
+                        : image;
+                    try {
+                        sceneImages[source] = createTexture(resized);
+                        this.imageBytes += resized.width * resized.height * 4;
+                    } finally {
+                        if (resized !== image) resized.close();
+                    }
+                }
+                const sampler = gltfTexture.sampler !== undefined
+                    ? sceneSamplers[gltfTexture.sampler]
+                    : createSampler();
+
+                sceneTextures[index] = new Texture(sceneImages[source], sampler);
+            }
+        }
+
+        let fallbackGlyfPromise: Promise<GlyfMaterial> | undefined;
+        const getFallbackGlyf = () => {
+            if (!fallbackGlyfPromise) {
+                fallbackGlyfPromise = glyfManager!.load("./materials/demo.glyf");
+            }
+            return fallbackGlyfPromise;
+        };
+        
+        let sceneMaterials: Material[] = [];
+        await Promise.all(
+            (gltf.materials ?? []).map(async (gltfMaterial, index) => {
+                if (!usesMaterial(index)) return;
+                if (useGlyf(gltfMaterial) && glyfManager) {
+                    const glyfUrl =
+                        (gltfMaterial.extras as any)?.glyf ??
+                        `./materials/${gltfMaterial.name}.glyf`;
+
+                    let glyfMat: GlyfMaterial;
+                    if (glyfUrl) {
+                        try {
+                            glyfMat = await glyfManager.load(glyfUrl);
+                        } catch (error) {
+                            if (benchmarkSize !== undefined) throw error;
+                            console.warn(`Could not load ${glyfUrl}; falling back to test.glyf`);
+                            glyfMat = await getFallbackGlyf();
+                        }
+                    } else {
+                        glyfMat = await getFallbackGlyf();
+                    }
+
+                    const imageTexture = gltf.textures?.[gltfMaterial.pbrMetallicRoughness?.baseColorTexture?.index ?? -1];
+                    const sampler = benchmarkSize === undefined ? defaultSampler : createSampler(gltf.samplers?.[imageTexture?.sampler ?? -1]);
+                    sceneMaterials[index] = Material.fromGlyf(glyfMat, sampler, gltfMaterial);
+                } else {
+                    sceneMaterials[index] = Material.fromGltf(gltfMaterial, sceneTextures);
+                }
+            })
         );
 
         let sceneMeshes: Mesh[] = [];
-        for (let gltfMesh of gltf.meshes!) {
-            sceneMeshes.push(new Mesh(gltfMesh, gltfWithBuffers, sceneMaterials));
+        for (const [index, gltfMesh] of gltf.meshes!.entries()) {
+            if (!meshIds || meshIds.has(index)) {
+                sceneMeshes[index] = new Mesh(gltfMesh, gltfWithBuffers, sceneMaterials);
+            }
         }
 
         let sceneRoot: Node = new Node();
@@ -452,7 +559,7 @@ export class Scene {
             newNode.setName(gltfNode.name);
             newNode.setParent(sceneRoot);
 
-            if (gltfNode.mesh != undefined) {
+            if (gltfNode.mesh != undefined && (!nodeNames || nodeNames.includes(gltfNode.name ?? ''))) {
                 newNode.mesh = sceneMeshes[gltfNode.mesh];
             }
 

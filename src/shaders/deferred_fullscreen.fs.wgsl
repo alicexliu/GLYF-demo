@@ -42,10 +42,10 @@ var<private> lights = array<attenLight, NUM_LIGHTS>(
     attenLight(vec3f(-9, 2.5, 0), 9.0, vec3f(0.247059, 0.411765, 0.94902) * 60.0),
     attenLight(vec3f(-5.7, 2.0, -4.0), 9.0, vec3f(0.247059, 0.411765, 0.94902) * 60.0),
     attenLight(vec3f(-5.7, 2.0, 4.0), 9.0, vec3f(0.7, 0.9, 1.0) * 60.0),
-    attenLight(vec3f(8.5, 0.0, -2.), 2.2, vec3f(0.7, 0.9, 1.0) * 6.0),
-    attenLight(vec3f(4.4, 0.0, -2.), 2.2, vec3f(0.7, 0.9, 1.0) * 6.0),
-    attenLight(vec3f(8.5, 0.0, 2.), 2.2, vec3f(0.7, 0.9, 1.0) * 6.0),
-    attenLight(vec3f(4.4, 0.0, 2.), 2.2, vec3f(0.7, 0.9, 1.0) * 6.0),
+    attenLight(vec3f(8.5, 0.0, -2.), 2.2, vec3f(0.7, 0.9, 1.0) * 12.0),
+    attenLight(vec3f(4.4, 0.0, -2.), 2.2, vec3f(0.7, 0.9, 1.0) * 12.0),
+    attenLight(vec3f(8.5, 0.0, 2.), 2.2, vec3f(0.7, 0.9, 1.0) * 12.0),
+    attenLight(vec3f(4.4, 0.0, 2.), 2.2, vec3f(0.7, 0.9, 1.0) * 12.0),
 );
 
 fn falloff(d: f32, radius: f32) -> f32 {
