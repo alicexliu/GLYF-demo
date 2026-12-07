@@ -35,7 +35,7 @@ await scene.loadGltf(SCENE_PATH, TEXTURE_MODE, glyfManager);
 // 5 fish species, each = [head, body, tail] parts
 const fish = await Promise.all([1, 2, 3, 4, 5].map(i =>
     loadFish(`./scenes/aquarium/fish${i}/fish${i}.gltf`, TEXTURE_MODE, glyfManager)));
-const boids = new Boids(400, [-10, -1, -7], [-3, 5, 7]); // box: 10.4, 8.08, 12.6
+const boids = new Boids(400, [-11, -2, -8], [-4, 6, 8]); // box: 10.4, 8.08, 12.6
 
 
 const camera = new Camera();
