@@ -9,10 +9,9 @@ export async function loadTextures(mode: 'glyf' | 'png', urls: string[], sampler
     const manager = mode === 'glyf' ? new GlyfManager(device, [size]) : undefined;
     const textures: GPUTexture[] = [];
     const materials: Material[] = [];
+    const bitmaps: (ImageBitmap | undefined)[] = [];
     const requests = new AbortController();
     const start = performance.now();
-    let decodeMs = 0;
-    let prepareMs = 0;
 
     function destroy() {
         for (const texture of textures) texture.destroy();
@@ -20,7 +19,7 @@ export async function loadTextures(mode: 'glyf' | 'png', urls: string[], sampler
     }
 
     try {
-        // Let the browser schedule both formats the same way before measuring texture preparation.
+        // 1. Concurrent network download
         const downloads = await Promise.all(urls.map(async url => {
             const response = await fetch(url, { cache: 'no-store', signal: requests.signal });
             if (!response.ok) throw new Error(`Texture request failed (${response.status}).`);
@@ -29,56 +28,75 @@ export async function loadTextures(mode: 'glyf' | 'png', urls: string[], sampler
         const downloadMs = performance.now() - start;
         const assetBytes = downloads.reduce((sum, bytes) => sum + bytes.byteLength, 0);
 
-        for (const bytes of downloads) {
-            const decodeStart = performance.now();
-            const graph = mode === 'glyf' ? parseGlyf(bytes) : undefined;
-            const bitmap = mode === 'png' ? await createImageBitmap(new Blob([bytes], { type: 'image/png' })) : undefined;
-            decodeMs += performance.now() - decodeStart;
+        // 2. Concurrent PNG worker decode vs. GLYF binary parse
+        const decodeStart = performance.now();
+        const graphs = mode === 'glyf'
+            ? downloads.map(bytes => parseGlyf(bytes))
+            : [];
+        if (mode === 'png') {
+            await Promise.all(downloads.map(async (bytes, i) => {
+                bitmaps[i] = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+            }));
+        }
+        const decodeMs = performance.now() - decodeStart;
 
-            const prepareStart = performance.now();
-            let texture: GPUTexture;
-            if (graph && manager) {
+        // 3. GPU generation / upload + single synchronization barrier
+        const prepareStart = performance.now();
+        if (mode === 'glyf' && manager) {
+            for (const graph of graphs) {
                 const material = await manager.load(graph);
                 try {
                     const albedo = material.getTexture(GlyfOutput.Albedo);
                     if (!albedo) throw new Error('GLYF did not generate an albedo texture.');
 
-                    // Keep only the albedo sampled by the fish shader and free the graph's other outputs.
-                    texture = device.createTexture({ size, format: albedo.format,
-                        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+                    const texture = device.createTexture({
+                        size,
+                        format: albedo.format,
+                        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+                    });
                     textures.push(texture);
                     const encoder = device.createCommandEncoder();
                     encoder.copyTextureToTexture({ texture: albedo }, { texture }, size);
                     device.queue.submit([encoder.finish()]);
-                    await device.queue.onSubmittedWorkDone();
+                    materials.push(new Material(texture.createView(), sampler));
                 } finally {
                     material.destroy();
                 }
-            } else {
-                try {
-                    if (!bitmap || bitmap.width !== textureSize || bitmap.height !== textureSize) {
-                        throw new Error(`Expected a ${textureSize} × ${textureSize} PNG.`);
-                    }
-                    texture = createTexture(bitmap);
-                    textures.push(texture);
-                    await device.queue.onSubmittedWorkDone();
-                } finally {
-                    bitmap?.close();
-                }
             }
-            prepareMs += performance.now() - prepareStart;
-            materials.push(new Material(texture.createView(), sampler));
+        } else {
+            for (const bitmap of bitmaps) {
+                if (!bitmap || bitmap.width !== textureSize || bitmap.height !== textureSize) {
+                    throw new Error(`Expected a ${textureSize} × ${textureSize} PNG.`);
+                }
+                const texture = createTexture(bitmap);
+                textures.push(texture);
+                materials.push(new Material(texture.createView(), sampler));
+                bitmap.close();
+            }
         }
+        await device.queue.onSubmittedWorkDone();
+        const prepareMs = performance.now() - prepareStart;
 
         const residentBytes = textures.reduce((bytes, texture) =>
             bytes + texture.width * texture.height * (texture.format === 'rgba16float' ? 8 : 4), 0);
-        return { materials, destroy, stats: [assetBytes, downloadMs.toFixed(3), decodeMs.toFixed(3), prepareMs.toFixed(3),
-            (performance.now() - start).toFixed(3), residentBytes] };
+        return {
+            materials,
+            destroy,
+            stats: [
+                assetBytes,
+                downloadMs.toFixed(3),
+                decodeMs.toFixed(3),
+                prepareMs.toFixed(3),
+                (performance.now() - start).toFixed(3),
+                residentBytes,
+            ],
+        };
     } catch (error) {
         requests.abort();
         destroy();
         throw error;
     } finally {
+        for (const bitmap of bitmaps) bitmap?.close();
         manager?.destroy();
     }
 }
