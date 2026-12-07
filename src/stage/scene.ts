@@ -98,6 +98,47 @@ export async function loadFishMesh(path: string, material: Material): Promise<Pr
     return new Primitive(gltfPrim, gltfWithBuffers, material);  
 }
 
+export async function loadFish(path: string, mode: "image" | "glyf", glyfManager?: GlyfManager): Promise<Primitive[]> {
+    const gltfWithBuffers = await load(path, GLTFLoader, { gltf: { loadImages: mode === "image" } }) as GLTFWithBuffers;
+    const gltf = gltfWithBuffers.json;
+
+    const sampler = createSampler();
+    const textures = mode === "image" ? loadGltfTextures(gltfWithBuffers) : [];
+    const materials = await Promise.all(
+        (gltf.materials ?? []).map(m => makeMaterial(m, mode, textures, sampler, glyfManager))
+    );
+
+    return gltf.meshes![0].primitives.map(p => new Primitive(p, gltfWithBuffers, materials[p.material!]));
+}
+
+function loadGltfTextures(gltfWithBuffers: GLTFWithBuffers): Texture[] {
+    const gltf = gltfWithBuffers.json;
+    const images = (gltfWithBuffers.images ?? []).map(img => createTexture(img as ImageBitmap));
+    const samplers = (gltf.samplers ?? []).map(s => createSampler(s));
+
+    return (gltf.textures ?? []).map(t => new Texture(
+        images[t.source!],
+        t.sampler !== undefined ? samplers[t.sampler] : createSampler()
+    ));
+}
+
+async function makeMaterial(gltfMaterial: GLTFMaterial, mode: "image" | "glyf", textures: Texture[],
+                            sampler: GPUSampler, glyfManager?: GlyfManager): Promise<Material> {
+    if (mode === "glyf" && glyfManager) {
+        const glyfUrl = (gltfMaterial.extras as any)?.glyf ?? `./materials/${gltfMaterial.name}.glyf`;
+
+        let glyfMat: GlyfMaterial;
+        try {
+            glyfMat = await glyfManager.load(glyfUrl);
+        } catch {
+            console.warn(`Could not load ${glyfUrl}; falling back to demo.glyf`);
+            glyfMat = await glyfManager.load("./materials/demo.glyf");
+        }
+        return Material.fromGlyf(glyfMat, sampler, gltfMaterial);
+    }
+    return Material.fromGltf(gltfMaterial, textures);
+}
+
 
 export class Primitive {
     vertexBuffer: GPUBuffer;
@@ -389,64 +430,11 @@ export class Scene {
             addressModeV: "repeat",
         });
 
-        let sceneTextures: Texture[] = [];
-        if (mode == "image") {
-            let sceneImages: GPUTexture[] = [];
-            for (let gltfImage of gltfWithBuffers.images!) {
-                sceneImages.push(createTexture(gltfImage as ImageBitmap))
-            }
+        const sceneTextures = mode == "image" ? loadGltfTextures(gltfWithBuffers) : [];
 
-            let sceneSamplers: GPUSampler[] = [];
-            for (let gltfSampler of gltf.samplers!) {
-                sceneSamplers.push(createSampler(gltfSampler));
-            }
-
-            for (const gltfTexture of gltf.textures ?? []) {
-                const sampler = gltfTexture.sampler !== undefined
-                    ? sceneSamplers[gltfTexture.sampler]
-                    : createSampler();
-
-                sceneTextures.push(
-                    new Texture(
-                        sceneImages[gltfTexture.source!],
-                        sampler
-                    )
-                );
-            }
-        }
-
-        let fallbackGlyfPromise: Promise<GlyfMaterial> | undefined;
-        const getFallbackGlyf = () => {
-            if (!fallbackGlyfPromise) {
-                fallbackGlyfPromise = glyfManager!.load("./materials/demo.glyf");
-            }
-            return fallbackGlyfPromise;
-        };
-        
         let sceneMaterials: Material[] = await Promise.all(
-            (gltf.materials ?? []).map(async (gltfMaterial) => {
-                if (mode === "glyf" && glyfManager) {
-                    const glyfUrl =
-                        (gltfMaterial.extras as any)?.glyf ??
-                        `./materials/${gltfMaterial.name}.glyf`;
-
-                    let glyfMat: GlyfMaterial;
-                    if (glyfUrl) {
-                        try {
-                            glyfMat = await glyfManager.load(glyfUrl);
-                        } catch {
-                            console.warn(`Could not load ${glyfUrl}; falling back to test.glyf`);
-                            glyfMat = await getFallbackGlyf();
-                        }
-                    } else {
-                        glyfMat = await getFallbackGlyf();
-                    }
-
-                    return Material.fromGlyf(glyfMat, defaultSampler, gltfMaterial);
-                } else {
-                    return Material.fromGltf(gltfMaterial, sceneTextures);
-                }
-            })
+            (gltf.materials ?? []).map(gltfMaterial =>
+                makeMaterial(gltfMaterial, mode, sceneTextures, defaultSampler, glyfManager))
         );
 
         let sceneMeshes: Mesh[] = [];
