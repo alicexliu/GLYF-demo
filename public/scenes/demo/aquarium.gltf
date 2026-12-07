@@ -3646,12 +3646,9 @@
 			},
 			"name":"rock_tan",
 			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					1,
-					0.7466999888420105,
-					0.2922999858856201,
-					1
-				],
+				"baseColorTexture":{
+					"index":4
+				},
 				"metallicFactor":0,
 				"roughnessFactor":0.20000000298023224
 			}
@@ -3673,7 +3670,7 @@
 			"name":"plant_green",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":4
+					"index":5
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.6980891823768616
@@ -3684,7 +3681,7 @@
 			"name":"plant_light_green",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":5
+					"index":6
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.5
@@ -3707,7 +3704,7 @@
 			"name":"reef_bed",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":6
+					"index":7
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.20000000298023224
@@ -3730,7 +3727,7 @@
 			"name":"coral_purple",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":7
+					"index":8
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.7054545283317566
@@ -3753,7 +3750,7 @@
 			"name":"coral_yellow",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":8
+					"index":9
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.5672727227210999
@@ -3776,7 +3773,7 @@
 			"name":"coral_pink",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":9
+					"index":10
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.7490909099578857
@@ -3799,7 +3796,7 @@
 			"name":"coral_green",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":10
+					"index":11
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.7272726893424988
@@ -3822,7 +3819,7 @@
 			"name":"coral_blue",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":11
+					"index":12
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.7090909481048584
@@ -3845,7 +3842,7 @@
 			"name":"orange_coral",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":12
+					"index":13
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.8145454525947571
@@ -3868,7 +3865,7 @@
 			"name":"rock_gray",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":13
+					"index":14
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.8836363554000854
@@ -3890,12 +3887,9 @@
 			},
 			"name":"rock_blue",
 			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					0.7229999899864197,
-					1,
-					0.975600004196167,
-					1
-				],
+				"baseColorTexture":{
+					"index":15
+				},
 				"metallicFactor":0,
 				"roughnessFactor":0.20000000298023224
 			}
@@ -3917,7 +3911,7 @@
 			"name":"seaweed",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":14
+					"index":16
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.6892263889312744
@@ -3940,7 +3934,7 @@
 			"name":"sand_tan",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":15
+					"index":17
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.5672727227210999
@@ -3963,7 +3957,7 @@
 			"name":"seahorse",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":16
+					"index":18
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.4000000059604645
@@ -3986,7 +3980,7 @@
 			"name":"seahorse_pink",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":17
+					"index":19
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.20000000298023224
@@ -4005,7 +3999,7 @@
 			"name":"seashell_color",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":18
+					"index":20
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.0981818214058876
@@ -4028,7 +4022,7 @@
 			"name":"shell_pearl",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":19
+					"index":21
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.18545499444007874
@@ -4051,7 +4045,7 @@
 			"name":"starfish_pink",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":20
+					"index":22
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.4763631820678711
@@ -4074,7 +4068,7 @@
 			"name":"starfish_yellow",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":21
+					"index":23
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.20000000298023224
@@ -4093,7 +4087,7 @@
 			"name":"swirl_shell_white",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":22
+					"index":24
 				},
 				"metallicFactor":0.13818182051181793,
 				"roughnessFactor":0.17818182706832886
@@ -4104,7 +4098,7 @@
 			"name":"coral",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":23
+					"index":25
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.5
@@ -5162,7 +5156,7 @@
 						"TEXCOORD_0":248
 					},
 					"indices":195,
-					"material":11
+					"material":7
 				}
 			]
 		},
@@ -6741,6 +6735,14 @@
 		{
 			"sampler":0,
 			"source":23
+		},
+		{
+			"sampler":0,
+			"source":24
+		},
+		{
+			"sampler":0,
+			"source":25
 		}
 	],
 	"images":[
@@ -6763,6 +6765,11 @@
 			"mimeType":"image/png",
 			"name":"clam",
 			"uri":"clam.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"rock_tan",
+			"uri":"rock_tan.png"
 		},
 		{
 			"mimeType":"image/png",
@@ -6813,6 +6820,11 @@
 			"mimeType":"image/png",
 			"name":"rock_gray",
 			"uri":"rock_gray.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"rock_blue",
+			"uri":"rock_blue.png"
 		},
 		{
 			"mimeType":"image/png",
