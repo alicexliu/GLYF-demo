@@ -28,15 +28,15 @@ fn main(in: VertexInput, @builtin(instance_index) instanceIndex: u32) -> VertexO
     let right = normalize(cross(upw, fwd));
     let up = cross(fwd, right);
 
-    // correct orientation 
-    // let world = bPos + in.pos.x * right + in.pos.y * up + in.pos.z * fwd; 
-    let local = in.pos * 0.04;
-    let world = bPos + local.x * right + local.z * up + local.y * fwd; 
     
+    let thickness = 3.0;
+    let local = in.pos * vec3f(0.07, 0.07 * thickness, 0.07);
+
+    let world = bPos + local.x * fwd - local.y * right - local.z * up;
     var out: VertexOutput;
     out.fragPos = cameraUniforms.viewProjMat * vec4(world, 1.0);
     out.pos = world;
-    out.nor = normalize(in.nor.x * right + in.nor.z * up + in.nor.y * fwd);
+    out.nor = normalize(in.nor.x * fwd - in.nor.y / thickness * right - in.nor.z * up);
     out.uv = in.uv;
     return out;
 }
