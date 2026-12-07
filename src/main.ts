@@ -18,7 +18,9 @@ await initWebGPU();
 setupLoaders();
 
 const SCENE_PATH = './scenes/demo/aquarium.gltf';
-const TEXTURE_MODE: 'image' | 'glyf' = 'glyf';
+// mode from the URL 
+// (?mode=image / ?mode=glyf)
+const TEXTURE_MODE: 'image' | 'glyf' = new URLSearchParams(location.search).get('mode') === 'image' ? 'image' : 'glyf';
 
 let lodLevels: GlyfLOD[] = [
     { width: 1024, height: 1024, maxDistance: 15},
@@ -51,14 +53,14 @@ const stage = new Stage(scene, camera, stats);
 var renderer: Renderer | undefined;
 
 
-function setRenderer(mode: string) {
+function setRenderer() {
     renderer?.stop();
 
     renderer = new ClusteredDeferredRenderer(stage, glyfManager, boids, fish);
 }
 
-const renderModes = { defTex: 'default texture'};
-let renderModeController = gui.add({ mode: renderModes.defTex }, 'mode', renderModes);
-renderModeController.onChange(setRenderer);
+// switch mode -> reloads page with new url parameter
+gui.add({ mode: TEXTURE_MODE }, 'mode', ['image', 'glyf'])
+   .onChange((m: string) => location.search = `?mode=${m}`);
 
-setRenderer(renderModeController.getValue());
+setRenderer();
