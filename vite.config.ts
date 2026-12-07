@@ -5,7 +5,10 @@ export default defineConfig({
         exclude: ["glyf"],
     },
     build: {
-        target: 'esnext'
+        target: 'esnext',
+        rollupOptions: {
+            input: { main: 'index.html', stress: 'stress.html' }
+        }
     },
     base: './',
 })

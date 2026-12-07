@@ -62,5 +62,6 @@ function setRenderer() {
 // switch mode -> reloads page with new url parameter
 gui.add({ mode: TEXTURE_MODE }, 'mode', ['image', 'glyf'])
    .onChange((m: string) => location.search = `?mode=${m}`);
+gui.add({ 'go to stress test': () => location.href = './stress.html' }, 'go to stress test');
 
 setRenderer();
