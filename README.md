@@ -1,5 +1,6 @@
 # GLYF-demo
 Custom aquarium demo scene with over 40 textures and boids simulated fish. Users can toggle between gylf mode, which uses .glyf files, and image mode, with uses .png files. 
+Check it out here: https://aliceliu.xyz/GLYF-demo/
 
 ### Model Credits:
 - Aquarium 379 by 1-3D.com: https://sketchfab.com/3d-models/aquarium-379-30aef1629c094b22a8b80444de4c4d59
