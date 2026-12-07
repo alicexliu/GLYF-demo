@@ -4,7 +4,7 @@ import { GUI } from 'dat.gui';
 import { initWebGPU, Renderer, device } from './renderer';
 import { ClusteredDeferredRenderer } from './renderers/texture_render';
 
-import { setupLoaders, Scene, loadFishMesh, Material } from './stage/scene';
+import { setupLoaders, Scene, loadFish } from './stage/scene';
 import { Camera } from './stage/camera';
 import { Stage } from './stage/stage';
 import { Boids } from './stage/boids';
@@ -32,12 +32,9 @@ let glyfManager = new GlyfManager(device, lodLevels);
 let scene = new Scene();
 await scene.loadGltf(SCENE_PATH, TEXTURE_MODE, glyfManager);
 
-// todo
-const fishSampler = device.createSampler({ magFilter: "linear", minFilter: "linear",
-                                           addressModeU: "repeat", addressModeV: "repeat" });
-const fishGlyf = await glyfManager.load("./materials/starfish_yellow.glyf");
-const fishMaterial = Material.fromGlyf(fishGlyf, fishSampler);
-const fish = await loadFishMesh("./scenes/aquarium/fish/orange_fish.gltf", fishMaterial);
+// 5 fish species, each = [head, body, tail] parts
+const fish = await Promise.all([1, 2, 3, 4, 5].map(i =>
+    loadFish(`./scenes/aquarium/fish${i}/fish${i}.gltf`, TEXTURE_MODE, glyfManager)));
 const boids = new Boids(400, [-10, -1, -7], [-3, 5, 7]); // box: 10.4, 8.08, 12.6
 
 

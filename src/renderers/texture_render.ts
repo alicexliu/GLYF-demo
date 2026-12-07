@@ -27,13 +27,13 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
     // for boids 
     gBoidsPipeline: GPURenderPipeline;
     boids: Boids;
-    fish: Primitive;
+    fish: Primitive[][]; // [species][part]
 
     glyfManager: GlyfManager;
 
     lastTime: number | undefined;
 
-    constructor(stage: Stage, glyfManager: GlyfManager, boids: Boids, fish: Primitive) {
+    constructor(stage: Stage, glyfManager: GlyfManager, boids: Boids, fish: Primitive[][]) {
         const gBufferSize: GPUExtent3D = [renderer.canvas.width, renderer.canvas.height];
 
         super(stage);
@@ -281,14 +281,26 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
         });
 
 
-        // boids
+        // fish render
         gBufferRenderPass.setPipeline(this.gBoidsPipeline);
         gBufferRenderPass.setBindGroup(0, this.sceneUniformsBindGroup);
         gBufferRenderPass.setBindGroup(1, this.boids.renderBindGroup);
-        gBufferRenderPass.setBindGroup(2, this.fish.material.materialBindGroup);
-        gBufferRenderPass.setVertexBuffer(0, this.fish.vertexBuffer);
-        gBufferRenderPass.setIndexBuffer(this.fish.indexBuffer, "uint32");
-        gBufferRenderPass.drawIndexed(this.fish.numIndices, this.boids.count);
+        // each species
+        const numSpecies = this.fish.length;
+        const fishPerSpecies = Math.floor(this.boids.count / numSpecies);
+
+        for (let s = 0; s < numSpecies; s++) {
+            const firstBoid = s * fishPerSpecies;
+
+            for (let p = 0; p < this.fish[s].length; p++) {
+                const part = this.fish[s][p]; // head, body, tail
+
+                gBufferRenderPass.setBindGroup(2, part.material.materialBindGroup);
+                gBufferRenderPass.setVertexBuffer(0, part.vertexBuffer);
+                gBufferRenderPass.setIndexBuffer(part.indexBuffer, "uint32");
+                gBufferRenderPass.drawIndexed(part.numIndices, fishPerSpecies, 0, 0, firstBoid);
+            }
+        }
 
         gBufferRenderPass.end();
 
