@@ -18,12 +18,11 @@ const warmupFrames = 24;
 const sampleFrames = 60;
 const dt = 1 / 60;
 
-// The texture export folder has a trailing space in its name.
-const assets = import.meta.glob<string>('../../glyf-demo-textures /100_textures/*.{glyf,png}', {
+const assets = import.meta.glob<string>('../../glyf-demo-textures/100_textures/*.{glyf,png}', {
     eager: true, import: 'default', query: '?url&no-inline',
 });
 const pairs = Array.from({ length: counts[counts.length - 1] }, (_, i) => {
-    const path = `../../glyf-demo-textures /100_textures/${i + 1}`;
+    const path = `../../glyf-demo-textures/100_textures/${i + 1}`;
     return { glyf: assets[`${path}.glyf`], png: assets[`${path}.png`] };
 });
 
