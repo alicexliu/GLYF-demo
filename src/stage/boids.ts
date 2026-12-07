@@ -3,6 +3,7 @@ import boidsRaw from '../shaders/boids.cs.wgsl?raw';
 
 export class Boids {
     private numBoids: number;
+    private readonly initialPositions: Float32Array<ArrayBuffer>;
 
     // buffers
     posBuffer: GPUBuffer;
@@ -22,7 +23,7 @@ export class Boids {
     // ping pong 
     private current: 0 | 1 = 0;
 
-    constructor(numBoids: number, boundsMin: [number, number, number], boundsMax: [number, number, number]) {
+    constructor(numBoids: number, boundsMin: [number, number, number], boundsMax: [number, number, number], random = Math.random) {
         this.numBoids = numBoids;
 
         const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX;
@@ -45,12 +46,13 @@ export class Boids {
         // initialize with random positions 
         const positions = new Float32Array(numBoids * 4);
             for (let i = 0; i < numBoids; i++) {
-                positions[i * 4 + 0] = boundsMin[0] + Math.random() * (boundsMax[0] - boundsMin[0]);
-                positions[i * 4 + 1] = boundsMin[1] + Math.random() * (boundsMax[1] - boundsMin[1]);
-                positions[i * 4 + 2] = boundsMin[2] + Math.random() * (boundsMax[2] - boundsMin[2]);
+                positions[i * 4 + 0] = boundsMin[0] + random() * (boundsMax[0] - boundsMin[0]);
+                positions[i * 4 + 1] = boundsMin[1] + random() * (boundsMax[1] - boundsMin[1]);
+                positions[i * 4 + 2] = boundsMin[2] + random() * (boundsMax[2] - boundsMin[2]);
                 positions[i * 4 + 3] = 1;
             }
-        device.queue.writeBuffer(this.posBuffer, 0, positions);
+        this.initialPositions = positions;
+        device.queue.writeBuffer(this.posBuffer, 0, this.initialPositions);
 
         
         // const velocities = new Float32Array(numBoids * 4);
@@ -136,11 +138,20 @@ export class Boids {
 
     get renderBindGroup() { return this.renderBindGroups[this.current]; }
     get count() { return this.numBoids; }
+
+    // Start every benchmark case from the same simulation state.
+    reset() {
+        const velocities = new Float32Array(this.initialPositions.length);
+        device.queue.writeBuffer(this.posBuffer, 0, this.initialPositions);
+        device.queue.writeBuffer(this.velBuffer0, 0, velocities);
+        device.queue.writeBuffer(this.velBuffer1, 0, velocities);
+        this.current = 0;
+    }
     
 
 
     // step simulation 
-    step(commandEncoder: GPUCommandEncoder, dt: number) {
+    step(commandEncoder: GPUCommandEncoder, dt: number, timestampWrites?: GPUComputePassTimestampWrites) {
         // sim info 
         const params = new ArrayBuffer(8);
         new Float32Array(params, 0, 1)[0] = dt;
@@ -149,7 +160,7 @@ export class Boids {
 
         const workgroups = Math.ceil(this.numBoids / 128);
         
-        const pass = commandEncoder.beginComputePass({ label: "boids step" });
+        const pass = commandEncoder.beginComputePass({ label: "boids step", timestampWrites });
         pass.setBindGroup(0, this.bindGroups[this.current]);
         pass.setPipeline(this.updateVelPipeline);
         pass.dispatchWorkgroups(workgroups);

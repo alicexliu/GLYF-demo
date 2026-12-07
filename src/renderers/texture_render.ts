@@ -3,7 +3,8 @@ import * as renderer from '../renderer';
 import * as shaders from '../shaders/shaders';
 import { Stage } from '../stage/stage';
 import { Boids } from '../stage/boids';
-import { Primitive } from '../stage/scene';
+import { Material, Primitive } from '../stage/scene';
+import type { GpuTimer } from '../benchmark';
 
 export class ClusteredDeferredRenderer extends renderer.Renderer {
     sceneUniformsBindGroupLayout: GPUBindGroupLayout;
@@ -29,14 +30,14 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
     boids: Boids;
     fish: Primitive;
 
-    glyfManager: GlyfManager;
+    glyfManager?: GlyfManager;
 
     lastTime: number | undefined;
 
-    constructor(stage: Stage, glyfManager: GlyfManager, boids: Boids, fish: Primitive) {
+    constructor(stage: Stage, glyfManager: GlyfManager | undefined, boids: Boids, fish: Primitive, animate = true) {
         const gBufferSize: GPUExtent3D = [renderer.canvas.width, renderer.canvas.height];
 
-        super(stage);
+        super(stage, animate);
         this.glyfManager = glyfManager;
         this.boids = boids;
         this.fish = fish;
@@ -224,26 +225,30 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
         });
     }
 
-    override draw() {
+    override draw(frame?: { dt: number; time?: number; fishMaterials?: readonly Material[];
+        timing?: { timer: GpuTimer; sample: number } }) {
         const encoder = renderer.device.createCommandEncoder();
+        const timer = frame?.timing?.timer;
+        const query = 5 * (frame?.timing?.sample ?? 0);
+        timer?.mark(encoder, query);
 
         // update glyfs
         const pos = this.camera.cameraPos;
-        this.glyfManager.update(
-            performance.now() * 0.001,
-            [pos[0], pos[1], pos[2]],
-            encoder
-        );
+        const now = performance.now();
+        if (!frame || frame.time !== undefined) {
+            this.glyfManager?.update(frame?.time ?? now * 0.001, frame ? undefined : [pos[0], pos[1], pos[2]], encoder);
+        }
+        timer?.mark(encoder, query + 1);
 
         // boids step
-        const now = performance.now();
-        const dt = Math.min((now - (this.lastTime ?? now)) / 1000, 0.05);
+        const dt = frame?.dt ?? Math.min((now - (this.lastTime ?? now)) / 1000, 0.05);
         this.lastTime = now;
-        this.boids.step(encoder, dt);
+        this.boids.step(encoder, dt, timer?.endPass(query + 2));
         
         // g-buffer pass
         const gBufferRenderPass = encoder.beginRenderPass({
             label: "clustered deferred g buffer pass",
+            timestampWrites: timer?.endPass(query + 3),
             colorAttachments: [
                 {
                     view: this.albedoTextureView,
@@ -285,10 +290,16 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
         gBufferRenderPass.setPipeline(this.gBoidsPipeline);
         gBufferRenderPass.setBindGroup(0, this.sceneUniformsBindGroup);
         gBufferRenderPass.setBindGroup(1, this.boids.renderBindGroup);
-        gBufferRenderPass.setBindGroup(2, this.fish.material.materialBindGroup);
         gBufferRenderPass.setVertexBuffer(0, this.fish.vertexBuffer);
         gBufferRenderPass.setIndexBuffer(this.fish.indexBuffer, "uint32");
-        gBufferRenderPass.drawIndexed(this.fish.numIndices, this.boids.count);
+        const fishMaterials = frame?.fishMaterials ?? [this.fish.material];
+        let firstInstance = 0;
+        for (const [index, material] of fishMaterials.entries()) {
+            const end = Math.floor((index + 1) * this.boids.count / fishMaterials.length);
+            gBufferRenderPass.setBindGroup(2, material.materialBindGroup);
+            gBufferRenderPass.drawIndexed(this.fish.numIndices, end - firstInstance, 0, 0, firstInstance);
+            firstInstance = end;
+        }
 
         gBufferRenderPass.end();
 
@@ -297,6 +308,7 @@ export class ClusteredDeferredRenderer extends renderer.Renderer {
 
         const fullscreenRenderPass = encoder.beginRenderPass({
             label: "clustered deferred fullscreen render pass",
+            timestampWrites: timer?.endPass(query + 4),
             colorAttachments: [
                 {
                     view: canvasTextureView,
