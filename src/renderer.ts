@@ -15,12 +15,12 @@ export var modelBindGroupLayout: GPUBindGroupLayout;
 export var materialBindGroupLayout: GPUBindGroupLayout;
 
 // CHECKITOUT: this function initializes WebGPU and also creates some bind group layouts shared by all the renderers
-export async function initWebGPU() {
+export async function initWebGPU(benchmarkSize?: [number, number], enableTimestamps = false) {
     canvas = document.getElementById("mainCanvas") as HTMLCanvasElement;
 
     const devicePixelRatio = window.devicePixelRatio;
-    canvas.width = canvas.clientWidth * devicePixelRatio;
-    canvas.height = canvas.clientHeight * devicePixelRatio;
+    canvas.width = benchmarkSize?.[0] ?? canvas.clientWidth * devicePixelRatio;
+    canvas.height = benchmarkSize?.[1] ?? canvas.clientHeight * devicePixelRatio;
 
     aspectRatio = canvas.width / canvas.height;
 
@@ -40,7 +40,9 @@ export async function initWebGPU() {
         throw new Error("no appropriate GPUAdapter found");
     }
 
-    device = await adapter.requestDevice();
+    device = await adapter.requestDevice({
+        requiredFeatures: enableTimestamps && adapter.features.has("timestamp-query") ? ["timestamp-query"] : [],
+    });
 
     context = canvas.getContext("webgpu")!;
     canvasFormat = navigator.gpu.getPreferredCanvasFormat();
@@ -112,24 +114,18 @@ export abstract class Renderer {
     protected stats: Stats;
 
     private prevTime: number = 0;
-    private frameRequestId: number;
+    private frameRequestId?: number;
 
-    // --- performance measurement tracking properties ---
-    private sampleFrames = 0;
-    private totalGpuMs = 0;
-    private isTimingGpu = false;
-    private readonly SAMPLE_WINDOW = 500;
-
-    constructor(stage: Stage) {
+    constructor(stage: Stage, animate = true) {
         this.scene = stage.scene;
         this.camera = stage.camera;
         this.stats = stage.stats;
 
-        this.frameRequestId = requestAnimationFrame((t) => this.onFrame(t));
+        if (animate) this.frameRequestId = requestAnimationFrame((t) => this.onFrame(t));
     }
 
     stop(): void {
-        cancelAnimationFrame(this.frameRequestId);
+        if (this.frameRequestId !== undefined) cancelAnimationFrame(this.frameRequestId);
     }
 
     protected abstract draw(): void;
@@ -145,35 +141,7 @@ export abstract class Renderer {
 
         this.stats.begin();
 
-        // --- benchmark GPU render time ---
-        if (!this.isTimingGpu) {
-            this.isTimingGpu = true;
-            const startTime = performance.now();
-
-            this.draw();
-
-            device.queue.onSubmittedWorkDone()
-                .then(() => {
-                    const elapsed = performance.now() - startTime;
-                    this.totalGpuMs += elapsed;
-                    this.sampleFrames++;
-
-                    if (this.sampleFrames >= this.SAMPLE_WINDOW) {
-                        const avgMs = (this.totalGpuMs / this.SAMPLE_WINDOW).toFixed(2);
-                        console.warn(`[${this.constructor.name}] Render Time: ${avgMs} ms`);
-                        this.totalGpuMs = 0;
-                        this.sampleFrames = 0;
-                    }
-                })
-                .catch((err) => {
-                    console.error("Benchmark error:", err);
-                })
-                .finally(() => {
-                    this.isTimingGpu = false;
-                });
-        } else {
-            this.draw();
-        }
+        this.draw();
 
         this.stats.end();
 
