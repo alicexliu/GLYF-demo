@@ -37,14 +37,15 @@ fn geometricOcclusion(wo: vec3f, wi: vec3f, nor: vec3f, roughness: f32) -> f32 {
 struct attenLight { pos: vec3f, radius: f32, col: vec3f };
 
 // one light above each tank
-const NUM_LIGHTS = 6;
+const NUM_LIGHTS = 7;
 var<private> lights = array<attenLight, NUM_LIGHTS>(
-    attenLight(vec3f(-5.7, 5.0, -4.0), 16.0, vec3f(0.247059, 0.411765, 0.94902) * 80.0),
-    attenLight(vec3f(-5.7, 5.0, 4.0), 16.0, vec3f(0.7, 0.9, 1.0) * 80.0),
-    attenLight(vec3f(8.5, 0.7, -2.5), 3.0, vec3f(0.7, 0.9, 1.0) * 6.0),
-    attenLight(vec3f(4.4, 0.7, -2.5), 3.0, vec3f(0.7, 0.9, 1.0) * 6.0),
-    attenLight(vec3f(8.5, 0.7, 2.5), 3.0, vec3f(0.7, 0.9, 1.0) * 6.0),
-    attenLight(vec3f(4.4, 0.7, 2.5), 3.0, vec3f(0.7, 0.9, 1.0) * 6.0),
+    attenLight(vec3f(-9, 2.5, 0), 9.0, vec3f(0.247059, 0.411765, 0.94902) * 60.0),
+    attenLight(vec3f(-5.7, 2.0, -4.0), 9.0, vec3f(0.247059, 0.411765, 0.94902) * 60.0),
+    attenLight(vec3f(-5.7, 2.0, 4.0), 9.0, vec3f(0.7, 0.9, 1.0) * 60.0),
+    attenLight(vec3f(8.5, 0.0, -2.), 2.2, vec3f(0.7, 0.9, 1.0) * 6.0),
+    attenLight(vec3f(4.4, 0.0, -2.), 2.2, vec3f(0.7, 0.9, 1.0) * 6.0),
+    attenLight(vec3f(8.5, 0.0, 2.), 2.2, vec3f(0.7, 0.9, 1.0) * 6.0),
+    attenLight(vec3f(4.4, 0.0, 2.), 2.2, vec3f(0.7, 0.9, 1.0) * 6.0),
 );
 
 fn falloff(d: f32, radius: f32) -> f32 {
@@ -104,9 +105,132 @@ fn gammaCorrect(rgb: vec3<f32>) -> vec3f {
 }
 
 // --------------------------------------------------------------------------
+// LIGHT DEBUG VISUALIZER
+// --------------------------------------------------------------------------
+const DEBUG_LIGHTS: bool = true;        // Master toggle
+const COLOR_BY_INDEX: bool = true;      // true = color by array index; false = actual light color
+const SHOW_DROP_LINES: bool = true;     // Vertical plumb line + surface bullseye under each light
+const SHOW_RADIUS_RINGS: bool = true;   // Surface contour ring where light radius ends
+const LIGHT_MARKER_RADIUS: f32 = 0.20;  // World-space size of the 3D light orbs
 
+fn debugLightColor(idx: i32, lightCol: vec3f) -> vec3f {
+    if (!COLOR_BY_INDEX) {
+        return lightCol / max(max(lightCol.r, max(lightCol.g, lightCol.b)), 0.001);
+    }
+    switch (idx % 7) {
+        case 0:  { return vec3f(1.00, 0.25, 0.25); } // [0] Red
+        case 1:  { return vec3f(1.00, 0.25, 0.25); } // [0] Red
+        case 2:  { return vec3f(1.00, 0.60, 0.15); } // [1] Orange
+        case 3:  { return vec3f(1.00, 0.92, 0.20); } // [2] Yellow
+        case 4:  { return vec3f(0.25, 0.95, 0.35); } // [3] Green
+        case 5:  { return vec3f(0.20, 0.85, 1.00); } // [4] Cyan
+        default: { return vec3f(0.95, 0.30, 1.00); } // [5] Magenta
+    }
+}
 
+fn raySphereIntersect(ro: vec3f, rd: vec3f, center: vec3f, radius: f32) -> f32 {
+    let oc = ro - center;
+    let b = dot(oc, rd);
+    let c = dot(oc, oc) - radius * radius;
+    let h = b * b - c;
+    if (h < 0.0) {
+        return -1.0;
+    }
+    let tNear = -b - sqrt(h);
+    if (tNear > 0.0) {
+        return tNear;
+    }
+    return -1.0;
+}
 
+fn renderLightDebug(baseColor: vec3f, eye: vec3f, worldPos: vec3f, depth: f32) -> vec3f {
+    if (!DEBUG_LIGHTS) {
+        return baseColor;
+    }
+
+    var outCol = baseColor;
+    let isBackground = depth >= 0.99999;
+    let rayVec = worldPos - eye;
+    let sceneDist = select(length(rayVec), 1e9, isBackground);
+    let rd = normalize(rayVec);
+
+    var hasSolidOrb = false;
+    var closestOrbT = sceneDist;
+    var solidOrbCol = vec3f(0.0);
+    var xrayAccum = vec3f(0.0);
+    var xrayAlpha = 0.0;
+
+    for (var i = 0; i < NUM_LIGHTS; i++) {
+        let lPos = lights[i].pos;
+        let lRad = lights[i].radius;
+        let markerCol = debugLightColor(i, lights[i].col);
+
+        // 1. Surface overlays (radius cutoff contour + bullseye directly beneath light)
+        if (!isBackground) {
+            if (SHOW_RADIUS_RINGS) {
+                let distToLight = length(worldPos - lPos);
+                let ringWidth = 0.025 + 0.002 * sceneDist;
+                let ringMask = 1.0 - smoothstep(0.0, ringWidth, abs(distToLight - lRad));
+                outCol = mix(outCol, markerCol, ringMask * 0.65);
+            }
+
+            if (SHOW_DROP_LINES && worldPos.y <= lPos.y) {
+                let horizDist = length(worldPos.xz - lPos.xz);
+                let centerDot = 1.0 - smoothstep(0.05, 0.08, horizDist);
+                let targetRing = 1.0 - smoothstep(0.0, 0.025, abs(horizDist - 0.18));
+                outCol = mix(outCol, markerCol, max(centerDot, targetRing * 0.85));
+            }
+        }
+
+        // 2. 3D dashed vertical plumb line from light straight down
+        if (SHOW_DROP_LINES) {
+            let ocXZ = eye.xz - lPos.xz;
+            let rdXZ = rd.xz;
+            let denom = dot(rdXZ, rdXZ);
+            if (denom > 1e-6) {
+                let tLine = -dot(ocXZ, rdXZ) / denom;
+                if (tLine > 0.0 && tLine < sceneDist) {
+                    let pRay = eye + rd * tLine;
+                    if (pRay.y <= lPos.y && pRay.y >= lPos.y - lRad) {
+                        let distXZ = length(pRay.xz - lPos.xz);
+                        let lineWidth = 0.012 + 0.0012 * tLine;
+                        if (distXZ < lineWidth && fract(pRay.y * 3.0) < 0.55) {
+                            outCol = mix(outCol, markerCol, 0.85);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. 3D Orb at light position (solid if visible, X-ray ring if behind geometry)
+        let tHit = raySphereIntersect(eye, rd, lPos, LIGHT_MARKER_RADIUS);
+        if (tHit > 0.0) {
+            let hitPos = eye + rd * tHit;
+            let hitNor = normalize(hitPos - lPos);
+            let ndotv = abs(dot(hitNor, rd));
+
+            if (tHit < closestOrbT) {
+                closestOrbT = tHit;
+                hasSolidOrb = true;
+                let rimDarken = smoothstep(0.15, 0.35, ndotv);
+                let coreHighlight = mix(markerCol, vec3f(1.0), 0.35 * pow(ndotv, 3.0));
+                solidOrbCol = coreHighlight * rimDarken;
+            } else if (tHit >= sceneDist) {
+                let xrayRing = (1.0 - smoothstep(0.0, 0.35, ndotv)) * 0.6;
+                xrayAccum += markerCol * xrayRing;
+                xrayAlpha = max(xrayAlpha, xrayRing);
+            }
+        }
+    }
+
+    outCol = mix(outCol, clamp(xrayAccum, vec3f(0.0), vec3f(1.0)), xrayAlpha);
+    if (hasSolidOrb) {
+        outCol = solidOrbCol;
+    }
+    return outCol;
+}
+
+// --------------------------------------------------------------------------
 
 @fragment
 fn main(in: FragmentInput) -> @location(0) vec4f
@@ -140,13 +264,14 @@ fn main(in: FragmentInput) -> @location(0) vec4f
     
     let wo = normalize(eye - worldPos);
     let baseCol = pow(albedo.rgb, vec3f(2.2));
-    let ambientOcclusion : f32 = 0.05;
+    let ambientOcclusion : f32 = 0.07;
     var col = ambientOcclusion * baseCol;  // TODO
     for (var i = 0; i < NUM_LIGHTS; i++) {
         col += computeLo(worldPos, normal, wo, baseCol, lights[i].pos, lights[i].col, lights[i].radius, clamp(albedo.a, 0.05, 1.0), normalTexel.w);
     }
 
     var finalColor = gammaCorrect(col);
-    finalColor *= vec3f(0.7, 1.0, 1.1); // tint?
+    // finalColor *= vec3f(0.7, 1.0, 1.1); // tint?
+    // finalColor = renderLightDebug(finalColor, eye, worldPos, depth);
     return vec4(finalColor, 1);
 }

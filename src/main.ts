@@ -38,7 +38,7 @@ const fishSampler = device.createSampler({ magFilter: "linear", minFilter: "line
 const fishGlyf = await glyfManager.load("./materials/starfish_yellow.glyf");
 const fishMaterial = Material.fromGlyf(fishGlyf, fishSampler);
 const fish = await loadFishMesh("./scenes/aquarium/fish/orange_fish.gltf", fishMaterial);
-const boids = new Boids(400, [-10, -1, -7], [-3, 5, 7]); // box: 10.4, 8.08, 12.6
+const boids = new Boids(400, [-11, -2, -8], [-4, 6, 8]); // box: 10.4, 8.08, 12.6
 
 
 const camera = new Camera();
