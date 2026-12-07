@@ -73,11 +73,11 @@ fn updateVelocity(@builtin(global_invocation_id) id: vec3u) {
 
     var v = vel1[iSelf].xyz + computeVelocityChange(iSelf);
     let speed = length(v);
-    if (speed > maxSpeed) {
-        v = normalize(v) * maxSpeed;
-    }
-
-    // v = mix(vel1[iSelf].xyz, v, 0.2);
+    let minSpeed = 0.2;
+    speed = clamp(speed, minSpeed, maxSpeed);
+    v = normalize(v) * speed;
+    
+    v = mix(vel1[iSelf].xyz, v, 0.2);
     vel2[iSelf] = vec4f(v, 0.0);
 }
 
